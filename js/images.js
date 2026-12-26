@@ -63,6 +63,13 @@ const CARD_IMAGES = {
         license: 'Domaine public',
         position: 'center 30%',
     },
+    'hotei': {
+        url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Hokusai,_The_laughing_demon_cph.3g08747.jpg?width=400',
+        credit: 'Hotei, le dieu du rire et de l\'abondance',
+        artist: 'Katsushika Hokusai (1760-1849)',
+        license: 'Domaine public',
+        position: 'center 25%',
+    },
 
     // ===== EPIC =====
     'raijin': {
@@ -71,6 +78,34 @@ const CARD_IMAGES = {
         artist: 'Ogata Kōrin (1658-1716), copie de l\'original de Sōtatsu',
         license: 'Domaine public',
         position: '80% center',
+    },
+    'fujin': {
+        url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Wind-God-Fujin-by-Ogata-Korin.jpg?width=400',
+        credit: 'Fujin, le dieu du vent',
+        artist: 'Ogata Kōrin (1658-1716)',
+        license: 'Domaine public',
+        position: '20% center',
+    },
+    'tsukuyomi': {
+        url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Yoshitoshi_-_100_Aspects_of_the_Moon_-_50.jpg?width=400',
+        credit: 'Tsukuyomi, le kami de la lune — 100 Aspects de la Lune',
+        artist: 'Tsukioka Yoshitoshi (1839-1892)',
+        license: 'Domaine public',
+        position: 'center 25%',
+    },
+    'bishamonten': {
+        url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Seven-Lucky-Gods-of-Japan-Hokusai-%E4%B8%83%E7%A6%8F%E7%A5%9E.png?width=400',
+        credit: 'Bishamonten, dieu guerrier des Sept Dieux de la Chance',
+        artist: 'Katsushika Hokusai (1760-1849)',
+        license: 'Domaine public',
+        position: '15% center',
+    },
+    'fukurokuju': {
+        url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Seven-Lucky-Gods-of-Japan-Hokusai-%E4%B8%83%E7%A6%8F%E7%A5%9E.png?width=400',
+        credit: 'Fukurokuju, dieu de la sagesse — Sept Dieux de la Chance',
+        artist: 'Katsushika Hokusai (1760-1849)',
+        license: 'Domaine public',
+        position: '85% center',
     },
     'okiku': {
         url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Yoshitoshi_Ogiku.jpg?width=400',
@@ -115,6 +150,14 @@ const CARD_IMAGES = {
         position: 'center 30%',
     },
 
+    'otsuyu': {
+        url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Yoshitoshi_The_Ghost.jpg?width=400',
+        credit: 'Otsuyu — le fantôme de la lanterne aux pivoines',
+        artist: 'Tsukioka Yoshitoshi (1839-1892)',
+        license: 'Domaine public',
+        position: 'center 20%',
+    },
+
     // ===== RARE =====
     'inari': {
         url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Fushimi_Inari_Shrine.jpg?width=400',
@@ -122,6 +165,62 @@ const CARD_IMAGES = {
         artist: 'Photographie du sanctuaire',
         license: 'CC / Domaine public',
         position: 'center 40%',
+    },
+    'tenjin': {
+        url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Sugawara_Michizane.jpg?width=400',
+        credit: 'Tenjin — l\'esprit de Sugawara no Michizane, kami du savoir',
+        artist: 'Portrait traditionnel japonais',
+        license: 'Domaine public',
+        position: 'center 20%',
+    },
+    'ebisu': {
+        url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Lucky_Gods_Fishing_Boat_Arrival_Ebisu_Daikokuten_and_Rising_Sun.png?width=400',
+        credit: 'Ebisu et Daikokuten arrivant sur leur bateau au soleil levant',
+        artist: 'Estampe japonaise traditionnelle',
+        license: 'Domaine public',
+        position: '30% center',
+    },
+    'daikokuten': {
+        url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Lucky_Gods_Fishing_Boat_Arrival_Ebisu_Daikokuten_and_Rising_Sun.png?width=400',
+        credit: 'Daikokuten, dieu de la richesse — Sept Dieux de la Chance',
+        artist: 'Estampe japonaise traditionnelle',
+        license: 'Domaine public',
+        position: '60% center',
+    },
+    'benzaiten': {
+        url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Seven-Lucky-Gods-of-Japan-Hokusai-%E4%B8%83%E7%A6%8F%E7%A5%9E.png?width=400',
+        credit: 'Benzaiten, déesse des arts — seule femme des Sept Dieux',
+        artist: 'Katsushika Hokusai (1760-1849)',
+        license: 'Domaine public',
+        position: '50% center',
+    },
+    'nurikabe': {
+        url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Nurikabe_1.png?width=400',
+        credit: 'Nurikabe — le mur invisible qui bloque les chemins',
+        artist: 'Illustration yōkai traditionnelle',
+        license: 'Domaine public',
+        position: 'center 30%',
+    },
+    'nekomata': {
+        url: 'https://commons.wikimedia.org/wiki/Special:FilePath/SekienNekomata.jpg?width=400',
+        credit: 'Nekomata — le chat à queue fourchue',
+        artist: 'Toriyama Sekien, Gazu Hyakki Yagyō (1776)',
+        license: 'Domaine public',
+        position: 'center 20%',
+    },
+    'mikoshi-nyudo': {
+        url: 'https://commons.wikimedia.org/wiki/Special:FilePath/SekienMikoshi.jpg?width=400',
+        credit: 'Mikoshi-nyūdō — le moine au cou extensible',
+        artist: 'Toriyama Sekien, Gazu Hyakki Yagyō (1776)',
+        license: 'Domaine public',
+        position: 'center 15%',
+    },
+    'sukunahikona': {
+        url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Sukunahikona-Shrine-Prayer-tablet.jpg?width=400',
+        credit: 'Sukunahikona, le petit kami de la médecine — tablette votive ema',
+        artist: 'Tablette votive de sanctuaire japonais',
+        license: 'Domaine public',
+        position: 'center 30%',
     },
 
     // ===== UNCOMMON =====
@@ -159,6 +258,20 @@ const CARD_IMAGES = {
         artist: 'Toriyama Sekien, Gazu Hyakki Yagyō (1776)',
         license: 'Domaine public',
         position: 'center 20%',
+    },
+    'noppera-bo': {
+        url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Masasumi_Noppera-bo.jpg?width=400',
+        credit: 'Noppera-bō — le fantôme sans visage',
+        artist: 'Kanjin Masasumi (Kyōka Hyaku Monogatari)',
+        license: 'Domaine public',
+        position: 'center 20%',
+    },
+    'chouchin-obake': {
+        url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Shunkosai_Hokuei_Obake.jpg?width=400',
+        credit: 'Chōchin-obake — la lanterne démon',
+        artist: 'Shunkosai Hokuei (époque Edo)',
+        license: 'Domaine public',
+        position: 'center 25%',
     },
 
     // ===== COMMON =====
@@ -203,6 +316,22 @@ const CARD_IMAGES = {
         artist: 'Estampe japonaise (époque Edo)',
         license: 'Domaine public',
         position: 'center 30%',
+    },
+    'tofu-kozo': {
+        url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Masasumi_Tofu-kozo.jpg?width=400',
+        credit: 'Tofu-kozō — le petit esprit du tofu',
+        artist: 'Kanjin Masasumi (Kyōka Hyaku Monogatari)',
+        license: 'Domaine public',
+        position: 'center 20%',
+    },
+
+    // ===== MYTHIC =====
+    'izanami-izanagi': {
+        url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Izanagi_and_Izanami_giving_birth_to_Japan_c1870_after_Kawanabe_Kyosai.jpg?width=400',
+        credit: 'Izanagi et Izanami donnant naissance au Japon',
+        artist: 'D\'après Kawanabe Kyōsai (c.1870)',
+        license: 'Domaine public',
+        position: 'center 25%',
     },
 
     // ===== TSUKUMOGAMI =====
