@@ -1,5 +1,4 @@
 <!DOCTYPE html>
-<!DOCTYPE html>
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
@@ -73,14 +72,6 @@
             <div class="header-right">
                 <div class="sekki-indicator" id="sekki-indicator" title="Micro-saison japonaise"></div>
                 <div class="season-indicator" id="season-indicator" title="Événement saisonnier actif"></div>
-                <div class="streak-display" id="streak-display" style="display:none;">
-                    <span class="streak-flame">🔥</span>
-                    <span id="streak-count">0</span> jours
-                </div>
-                <div class="level-display" id="level-display" title="Niveau de collectionneur">
-                    <span class="level-badge" id="level-badge">1</span>
-                    <div class="level-xp-bar"><div class="level-xp-fill" id="level-xp-fill"></div></div>
-                </div>
                 <div class="currency-display" id="currency-display" title="Orbes Spirituelles — monnaie du jeu, 100% gratuite">
                     <span class="currency-icon">◈</span>
                     <span id="currency-amount">0</span>
@@ -96,29 +87,26 @@
         <nav id="nav">
             <button class="nav-btn active" data-view="shop">📦 Boutique</button>
             <button class="nav-btn" data-view="collection">📖 Collection</button>
-            <button class="nav-btn" data-view="battlepass">🎟️ Passe</button>
-            <button class="nav-btn" data-view="atelier">⚗️ Atelier</button>
+            <button class="nav-btn" data-view="battlepass">📜 Progression</button>
             <button class="nav-btn" data-view="arcade">🎮 Arcade</button>
             <button class="nav-btn" data-view="stats">👤 Profil</button>
         </nav>
 
         <main id="main">
-            <!-- Shop View -->
+            <!-- Shop View — packs only -->
             <section id="view-shop" class="view active">
                 <div class="section-header">
                     <h2>Sanctuaire des Esprits</h2>
                     <p>Acquiers des reliquaires pour invoquer kami et yokai</p>
                 </div>
                 <div id="seasonal-banner"></div>
-                <div id="event-banner"></div>
-                <div id="weekly-banner"></div>
                 <div class="packs-grid" id="packs-grid"></div>
                 <div style="text-align:center;margin-top:32px;">
                     <button class="btn-secondary" id="btn-odds">📊 Voir les probabilités</button>
                 </div>
             </section>
 
-            <!-- Collection View (with sub-tabs: Cartes | Sets) -->
+            <!-- Collection View (sub-tabs: Cartes | Sets | Codex | Fusion) -->
             <section id="view-collection" class="view">
                 <div class="section-header">
                     <h2>Grimoire des Esprits</h2>
@@ -128,6 +116,7 @@
                     <button class="sub-tab-btn active" data-subtab="cards">🃏 Cartes</button>
                     <button class="sub-tab-btn" data-subtab="sets">🍀 Sets</button>
                     <button class="sub-tab-btn" data-subtab="codex">📖 Codex</button>
+                    <button class="sub-tab-btn" data-subtab="fusion">⚗️ Fusion</button>
                 </div>
                 <div id="collection-subtab-cards">
                     <div class="collection-progress" id="collection-progress"></div>
@@ -142,24 +131,7 @@
                 <div id="collection-subtab-codex" class="hidden">
                     <div id="codex-container"></div>
                 </div>
-            </section>
-
-            <!-- Battle Pass View -->
-            <section id="view-battlepass" class="view">
-                <div class="section-header">
-                    <h2>Passe Saisonnière</h2>
-                    <p>Progresse en jouant pour débloquer des récompenses exclusives</p>
-                </div>
-                <div id="battlepass-container"></div>
-            </section>
-
-            <!-- Atelier View (with sub-tabs: Fusion | Forge) -->
-            <section id="view-atelier" class="view">
-                <div class="section-header">
-                    <h2>Atelier Spirituel</h2>
-                    <p>Transmute les esprits de ta collection</p>
-                </div>
-                <div id="atelier-subtab-fusion">
+                <div id="collection-subtab-fusion" class="hidden">
                     <p style="text-align:center;color:var(--text-secondary);font-size:14px;margin-bottom:24px;">
                         Fusionne 5 esprits identiques pour en invoquer un de rareté supérieure
                     </p>
@@ -173,6 +145,18 @@
                         </div>
                     </div>
                 </div>
+            </section>
+
+            <!-- Progression View — Battle Pass + Events + Quests + Challenges -->
+            <section id="view-battlepass" class="view">
+                <div class="section-header">
+                    <h2>Progression</h2>
+                    <p>Gagne des récompenses en jouant régulièrement</p>
+                </div>
+                <div id="event-banner"></div>
+                <div id="weekly-banner"></div>
+                <div id="battlepass-container"></div>
+                <div id="quests-container"></div>
             </section>
 
             <!-- Arcade View -->

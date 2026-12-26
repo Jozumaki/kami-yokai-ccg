@@ -939,23 +939,28 @@ const Game = (() => {
     function checkBadges() {
         const today = getTodayStr();
 
-        // Shop badge: free pack ready OR daily claimable OR quest claimable
+        // Shop badge: free pack ready OR daily claimable
         const shopBadge = state.freePackStamina > 0
-            || state.lastDaily !== today
-            || [...DAILY_QUESTS, ...WEEKLY_QUESTS].some(q => getQuestProgress(q) >= q.target && !isQuestClaimed(q));
+            || state.lastDaily !== today;
         setBadge('shop', shopBadge);
 
-        // Collection badge: milestone claimable OR set almost complete
+        // Collection badge: milestone claimable OR set almost complete OR fusion available
         const collectionBadge = MILESTONES.some(m => !state.claimedMilestones.includes(m.id) && m.check(state))
             || SETS.some(s => {
                 const p = getSetProgress(s.id);
                 return !state.completedSets.includes(s.id) && p.owned === p.total - 1;
-            });
+            })
+            || CARDS.some(c => ownedCount(c.id) >= 5 && c.rarity !== 'mythic');
         setBadge('collection', collectionBadge);
 
-        // Atelier badge: fusion available
-        const atelierBadge = CARDS.some(c => ownedCount(c.id) >= 5 && c.rarity !== 'mythic');
-        setBadge('atelier', atelierBadge);
+        // Progression badge: quest claimable OR BP reward claimable OR weekly challenge claimable OR event reward claimable
+        const questClaimable = [...DAILY_QUESTS, ...WEEKLY_QUESTS].some(q => getQuestProgress(q) >= q.target && !isQuestClaimed(q));
+        const bpClaimable = BATTLE_PASS_REWARDS.some(r => r.tier <= getBattlePassProgress().currentTier && !state.battlePass.claimedTiers.includes(r.tier));
+        const weeklyClaimable = getWeeklyChallengeProgress().complete && !getWeeklyChallengeProgress().claimed;
+        const eventProg = getEventProgress();
+        const activeEvent = getActiveEvent();
+        const eventClaimable = eventProg && activeEvent && activeEvent.rewards.some(r => eventProg.xp >= r.xpRequired && !eventProg.claimedRewards.includes(r.id));
+        setBadge('battlepass', questClaimable || bpClaimable || weeklyClaimable || eventClaimable);
     }
 
     function setBadge(view, show) {
@@ -1766,7 +1771,6 @@ const Game = (() => {
         if (state.streak >= 3) sparkleBurst(window.innerWidth / 2, 100, 15);
         toast(`Offrande quotidienne : +${reward} ◈${bonusMsg}`, 'gold');
         renderShop();
-        renderStreak();
     }
 
     // ---- Milestones ----
@@ -1929,8 +1933,6 @@ const Game = (() => {
         seasonalBanner.innerHTML = '';
 
         regenStamina();
-        renderWeeklyBanner();
-        renderEventBanner();
 
         const today = new Date().toDateString();
         const canClaim = state.lastDaily !== today;
@@ -2013,7 +2015,7 @@ const Game = (() => {
             grid.appendChild(el);
         });
 
-        // Quick open toggle + Quests section
+        // Quick open toggle
         const extrasDiv = document.createElement('div');
         extrasDiv.style.gridColumn = '1 / -1';
         extrasDiv.innerHTML = `
@@ -2023,12 +2025,6 @@ const Game = (() => {
                     ⚡ Ouverture rapide (pas d'animation)
                 </label>
             </div>
-            <div style="display:flex;align-items:center;gap:16px;margin:24px 0 16px;">
-                <div style="flex:1;height:1px;background:var(--border-subtle);"></div>
-                <span style="color:var(--text-dim);font-size:12px;letter-spacing:2px;">DÉFIS & QUÊTES</span>
-                <div style="flex:1;height:1px;background:var(--border-subtle);"></div>
-            </div>
-            <div id="quests-container"></div>
         `;
         grid.appendChild(extrasDiv);
 
@@ -2039,8 +2035,6 @@ const Game = (() => {
             AudioEngine.click();
             toast(state.settings.quickOpen ? '⚡ Ouverture rapide activée' : 'Animations activées', 'gold');
         });
-
-        renderQuests();
     }
 
     function updateFreePackUI() {
@@ -2558,29 +2552,8 @@ const Game = (() => {
         fuseBtn.onclick = fuseCards;
     }
 
-    function renderStreak() {
-        const el = document.getElementById('streak-display');
-        const count = document.getElementById('streak-count');
-        if (state.streak > 1) {
-            el.style.display = 'inline-flex';
-            count.textContent = state.streak;
-        } else {
-            el.style.display = 'none';
-        }
-    }
-
     function updateCurrencyDisplay() {
         document.getElementById('currency-amount').textContent = state.currency.toLocaleString('fr-FR');
-    }
-
-    function updateLevelDisplay() {
-        const prog = getXPProgress();
-        const badge = document.getElementById('level-badge');
-        const fill = document.getElementById('level-xp-fill');
-        const display = document.getElementById('level-display');
-        if (badge) badge.textContent = prog.level;
-        if (fill) fill.style.width = `${prog.percent}%`;
-        if (display) display.title = `Niveau ${prog.level} — ${prog.current}/${prog.needed} XP (${prog.totalXP} XP total)`;
     }
 
     // ---- Weekly Challenge Banner ----
@@ -2820,28 +2793,6 @@ const Game = (() => {
         `;
     }
 
-    // ---- Comparative Stats ----
-    function renderComparativeStats(completionPct, totalPulls) {
-        const seed = (state.stats.firstPlayed || 0) % 1000;
-        const completionPercentile = Math.min(99, Math.max(1, Math.round(parseFloat(completionPct) * 1.5 + (seed % 20))));
-        const legendaryPercentile = state.stats.legendaryPulled > 0
-            ? Math.min(99, Math.max(1, Math.round(50 + state.stats.legendaryPulled * 3 + (seed % 15))))
-            : Math.max(1, Math.round(10 + (seed % 20)));
-        const streakPercentile = Math.min(99, Math.max(1, Math.round(state.streak * 3 + (seed % 10))));
-
-        return `
-            <div class="stats-section" style="grid-column:1/-1;">
-                <h3>📈 Toi vs les autres collectionneurs</h3>
-                <div class="stats-rows">
-                    <div class="stats-row"><span>Complétion de collection</span><strong>Top ${100 - completionPercentile}%</strong></div>
-                    <div class="stats-row"><span>Légendaires invoquées</span><strong>Top ${100 - legendaryPercentile}%</strong></div>
-                    <div class="stats-row"><span>Série de connexions</span><strong>Top ${100 - streakPercentile}%</strong></div>
-                </div>
-                <p style="color:var(--text-dim);font-size:11px;text-align:center;margin-top:8px;">Basé sur les tendances globales des collectionneurs</p>
-            </div>
-        `;
-    }
-
     // ---- UI: Battle Pass ----
     function renderBattlePass() {
         const container = document.getElementById('battlepass-container');
@@ -3022,8 +2973,32 @@ const Game = (() => {
         const expectedLegendary = ((RARITY.LEGENDARY.weight / totalWeight) * 100).toFixed(2);
         const expectedMythic = ((RARITY.MYTHIC.weight / totalWeight) * 100).toFixed(2);
 
+        const xpProg = getXPProgress();
+
         container.innerHTML = `
             <div class="stats-grid">
+                <div class="stats-section" style="grid-column:1/-1;">
+                    <h3>🎖️ Niveau & Série</h3>
+                    <div style="display:flex;align-items:center;gap:24px;flex-wrap:wrap;justify-content:center;">
+                        <div style="text-align:center;">
+                            <div style="font-size:36px;font-weight:700;color:var(--accent-gold);font-family:var(--font-jp);">${xpProg.level}</div>
+                            <div style="font-size:12px;color:var(--text-dim);">Niveau / ${LEVEL_MAX}</div>
+                            <div style="width:120px;height:6px;background:var(--bg-tertiary);border-radius:3px;margin-top:6px;overflow:hidden;">
+                                <div style="width:${xpProg.percent}%;height:100%;background:var(--accent-gold);border-radius:3px;"></div>
+                            </div>
+                            <div style="font-size:11px;color:var(--text-dim);margin-top:4px;">${xpProg.current}/${xpProg.needed} XP</div>
+                        </div>
+                        <div style="text-align:center;">
+                            <div style="font-size:36px;font-weight:700;color:var(--rarity-legendary);">🔥 ${state.streak}</div>
+                            <div style="font-size:12px;color:var(--text-dim);">jours de série</div>
+                        </div>
+                        <div style="text-align:center;">
+                            <div style="font-size:36px;font-weight:700;color:var(--accent-gold);">✨ ${uniqueFoilCards()}</div>
+                            <div style="font-size:12px;color:var(--text-dim);">cartes foil uniques</div>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="stats-section">
                     <h3>📊 Collection</h3>
                     <div class="stats-rows">
@@ -3090,9 +3065,8 @@ const Game = (() => {
                 </div>
 
                 <div class="stats-section">
-                    <h3>🎖️ Niveau & Foil</h3>
+                    <h3>📖 Codex & Foil</h3>
                     <div class="stats-rows">
-                        <div class="stats-row"><span>Niveau collectionneur</span><strong>${state.level} / ${LEVEL_MAX}</strong></div>
                         <div class="stats-row"><span>XP total</span><strong>${state.xp.toLocaleString('fr-FR')}</strong></div>
                         <div class="stats-row"><span>Cartes foil uniques</span><strong>✨ ${uniqueFoilCards()} / ${CARDS.length}</strong></div>
                         <div class="stats-row"><span>Total cartes foil</span><strong>✨ ${totalFoilCards()}</strong></div>
@@ -3101,7 +3075,6 @@ const Game = (() => {
                 </div>
 
                 ${renderLoginCalendar()}
-                ${renderComparativeStats(completionPct, totalPulls)}
             </div>
 
             <div class="stats-section" style="grid-column:1/-1;">
@@ -3168,17 +3141,19 @@ const Game = (() => {
 
     function renderAll() {
         updateCurrencyDisplay();
-        updateLevelDisplay();
-        renderStreak();
         renderShop();
         renderCollection();
-        renderSets();
-        renderAltar();
-        renderQuests();
         renderStats();
         renderBattlePass();
+        renderEventBanner();
+        renderWeeklyBanner();
+        renderQuests();
         if (currentView === 'arcade') renderArcade();
-        if (collectionSubTab === 'codex') renderCodex();
+        if (currentView === 'collection') {
+            renderSets();
+            if (collectionSubTab === 'codex') renderCodex();
+            if (collectionSubTab === 'fusion') renderAltar();
+        }
         checkBadges();
         checkAchievements();
     }
@@ -3274,12 +3249,11 @@ const Game = (() => {
                 document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
                 document.getElementById(`view-${view}`).classList.add('active');
 
-                if (view === 'collection') { renderCollection(); renderSets(); }
-                if (view === 'atelier') { renderAltar(); }
+                if (view === 'collection') { renderCollection(); renderSets(); if (collectionSubTab === 'fusion') renderAltar(); if (collectionSubTab === 'codex') renderCodex(); }
                 if (view === 'shop') renderShop();
                 if (view === 'arcade') renderArcade();
                 if (view === 'stats') renderStats();
-                if (view === 'battlepass') renderBattlePass();
+                if (view === 'battlepass') { renderBattlePass(); renderEventBanner(); renderWeeklyBanner(); renderQuests(); }
             });
         });
 
@@ -3293,8 +3267,10 @@ const Game = (() => {
                 document.getElementById('collection-subtab-cards').classList.toggle('hidden', collectionSubTab !== 'cards');
                 document.getElementById('collection-subtab-sets').classList.toggle('hidden', collectionSubTab !== 'sets');
                 document.getElementById('collection-subtab-codex').classList.toggle('hidden', collectionSubTab !== 'codex');
+                document.getElementById('collection-subtab-fusion').classList.toggle('hidden', collectionSubTab !== 'fusion');
                 if (collectionSubTab === 'sets') renderSets();
                 if (collectionSubTab === 'codex') renderCodex();
+                if (collectionSubTab === 'fusion') renderAltar();
             });
         });
 
@@ -3383,7 +3359,7 @@ const Game = (() => {
         setTimeout(() => {
             toast('📖 Découvre ta collection dans l\'onglet Collection !', 'gold');
             setTimeout(() => {
-                toast('🎁 N\'oublie pas l\'Offrande Quotidienne (+50◈)', 'gold');
+                toast('📜 Gagne des ◈ dans Progression et l\'Arcade !', 'gold');
             }, 3500);
         }, 800);
     }
@@ -3396,10 +3372,10 @@ const Game = (() => {
                 <p><strong>Le Sanctuaire des Esprits</strong> — ici tu ouvres des reliquaires pour invoquer des esprits.</p>
                 <ul>
                     <li><strong>Pack Gratuit</strong> : 1 pack offert toutes les 24h (max 1 cumulé). Commence par là !</li>
-                    <li><strong>Offrande Quotidienne</strong> : +50◈ chaque jour, avec bonus de série.</li>
+                    <li><strong>Offrande Quotidienne</strong> : +30◈ chaque jour, avec bonus de série.</li>
                     <li><strong>Reliquaires payants</strong> : achète avec tes ◈. Plus cher = meilleures garanties.</li>
-                    <li><strong>Quêtes</strong> : en bas de page, des défis pour gagner des ◈ bonus.</li>
                 </ul>
+                <p style="color:var(--text-dim);font-size:12px;">Pour gagner des ◈, visite l'onglet <strong>Progression</strong> (quêtes, défis, pass) et l' <strong>Arcade</strong> (mini-jeux).</p>
             `,
         },
         collection: {
@@ -3408,19 +3384,23 @@ const Game = (() => {
                 <p><strong>Le Grimoire des Esprits</strong> — toutes les cartes que tu as invoquées.</p>
                 <ul>
                     <li><strong>Cartes</strong> : ta collection. Clique sur une carte pour voir ses détails.</li>
-                    <li><strong>Sets</strong> : groupe de cartes à compléter pour débloquer des bonus permanents.</li>
-                    <li><strong>Filtres</strong> : cherche par nom, rareté ou type. Trie par doublons pour gérer tes excuses.</li>
+                    <li><strong>Sets</strong> : groupes de cartes à compléter pour débloquer des bonus.</li>
+                    <li><strong>Codex</strong> : le folklore japonais derrière chaque esprit.</li>
+                    <li><strong>Fusion</strong> : combine 5 cartes identiques pour en obtenir une de rareté supérieure.</li>
                 </ul>
             `,
         },
-        atelier: {
-            title: '⚗️ Atelier',
+        battlepass: {
+            title: '📜 Progression',
             html: `
-                <p><strong>L'Atelier Spirituel</strong> — transmute tes esprits.</p>
+                <p><strong>Ta Progression</strong> — gagne des récompenses en jouant régulièrement.</p>
                 <ul>
-                    <li><strong>Fusion</strong> : combine 5 cartes identiques pour en obtenir une de rareté supérieure.</li>
+                    <li><strong>Passe Saisonnière</strong> : 30 paliers de récompenses à débloquer avec l'XP.</li>
+                    <li><strong>Quêtes Quotidiennes</strong> : 3 défis qui se renouvellent chaque jour.</li>
+                    <li><strong>Quêtes Hebdomadaires</strong> : défis plus longs, meilleures récompenses.</li>
+                    <li><strong>Défi Hebdo</strong> : un thème rotatif avec une récompense bonus.</li>
+                    <li><strong>Événements</strong> : récompenses exclusives pendant les fêtes japonaises.</li>
                 </ul>
-                <p style="color:var(--text-dim);font-size:12px;">Astuce : garde tes doublons pour les fusions — 5 identiques donnent une carte de rareté supérieure !</p>
             `,
         },
         arcade: {
@@ -3432,17 +3412,18 @@ const Game = (() => {
                     <li><strong>Kingyo Sukui</strong> : attrape les poissons rouges à l'épuisette. Teste ton adresse.</li>
                     <li><strong>Daruma Otoshi</strong> : extrait les pièces du daruma sans le faire tomber. Timing précis.</li>
                 </ul>
-                <p style="color:var(--text-dim);font-size:12px;">Limite : 80◈ par jeu et par jour (240◈ max/jour).</p>
+                <p style="color:var(--text-dim);font-size:12px;">Limite : 40◈ par jeu et par jour (120◈ max/jour).</p>
             `,
         },
         stats: {
             title: '👤 Profil',
             html: `
-                <p><strong>Ton Profil de Collectionneur</strong> — statistiques et succès.</p>
+                <p><strong>Ton Profil de Collectionneur</strong> — statistiques, niveau et succès.</p>
                 <ul>
+                    <li><strong>Niveau & Série</strong> : ton niveau de collectionneur et ta série de connexions.</li>
                     <li><strong>Statistiques</strong> : packs ouverts, taux de drop réel, temps de jeu.</li>
-                    <li><strong>Succès</strong> : 15 défis à débloquer en jouant.</li>
-                    <li><strong>Sauvegarde</strong> : exporte/importe ta collection avec un code.</li>
+                    <li><strong>Succès</strong> : défis à débloquer en jouant.</li>
+                    <li><strong>Sauvegarde</strong> : exporte/importe ta collection, gère tes backups.</li>
                 </ul>
             `,
         },

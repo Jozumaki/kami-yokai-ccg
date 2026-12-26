@@ -222,19 +222,6 @@ body::before {
     cursor: help;
 }
 
-.streak-display {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    color: var(--text-secondary);
-    background: var(--bg-tertiary);
-    padding: 4px 12px;
-    border-radius: 12px;
-    border: 1px solid var(--border-subtle);
-}
-.streak-flame { font-size: 14px; }
-
 .currency-display {
     display: flex;
     align-items: center;
@@ -1944,44 +1931,6 @@ body::before {
     50% { filter: drop-shadow(0 0 20px rgba(0,255,255,0.6)); }
 }
 
-/* ========== COLLECTOR LEVELS (B) ========== */
-.level-display {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 4px 12px 4px 6px;
-    border-radius: 20px;
-    background: var(--bg-tertiary);
-    border: 1px solid var(--border-subtle);
-    cursor: help;
-}
-.level-badge {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    background: linear-gradient(135deg, var(--accent-gold) 0%, var(--accent-gold-bright) 100%);
-    color: var(--bg-primary);
-    font-weight: 800;
-    font-size: 13px;
-    box-shadow: 0 0 10px rgba(201,169,98,0.4);
-}
-.level-xp-bar {
-    width: 60px;
-    height: 4px;
-    background: var(--bg-primary);
-    border-radius: 2px;
-    overflow: hidden;
-}
-.level-xp-fill {
-    height: 100%;
-    background: linear-gradient(90deg, var(--accent-gold), var(--accent-gold-bright));
-    border-radius: 2px;
-    transition: width 0.5s ease;
-}
-
 /* ========== WEEKLY CHALLENGES (C) ========== */
 #weekly-banner { max-width: 1000px; margin: 0 auto 20px; }
 .weekly-banner-inner {
@@ -2302,10 +2251,6 @@ body::before {
     .sekki-kanji { font-size: 18px; }
     .sekki-name { font-size: 10px; }
     .sekki-countdown { display: none; }
-    
-    .level-display { padding: 3px 8px 3px 4px; }
-    .level-badge { width: 24px; height: 24px; font-size: 11px; }
-    .level-xp-bar { width: 40px; }
     
     .currency-display { padding: 6px 12px; font-size: 14px; }
     .currency-label { display: none; }
