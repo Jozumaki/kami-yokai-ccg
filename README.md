@@ -1,4 +1,4 @@
-# 神 KAMI & YOKAI 妖 — CCG
+# 神 KAMI & YOKAI 妖 — JCC
 
 Jeu de collection de cartes sur le thème du folklore japonais — **domaine public, aucune licence requise, 100% free-to-play sans achat réel**.
 
@@ -51,6 +51,7 @@ Cap de **80◈ par jeu et par jour** (240◈/jour max) :
 - **Pity system** : Légendaire+ garanti après 10 packs sans
 - **Set Shichifukujin** : +15% chance permanente
 - **8 packs saisonniers** selon la date réelle
+- **24 micro-saisons (二十四節気 / sekki)** : thème visuel qui change tous les ~15 jours selon le calendrier japonais traditionnel — couleurs, particules flottantes (sakura, pluie, feuilles, lucioles, érable, givre, neige...), teinte de fond et badge dans le header avec compte à rebours vers la prochaine micro-saison
 - **Dos hanafuda** mensuels (12 fleurs)
 - **Autel de fusion** : 5 doublons → 1 upgrade
 - **13 jalons** de collection
@@ -76,6 +77,8 @@ kami-yokai-jcc/
 ├── css/style.css
 └── js/
     ├── cards.js      — 64 cartes, sets, quêtes, succès, craft, extensions
+    ├── images.js     — 64 illustrations (Wikimedia Commons + fallback SVG)
+    ├── sekki.js      — 24 micro-saisons japonaises (dates, couleurs, particules)
     ├── audio.js      — moteur audio synthétisé
     ├── mini-games.js — 3 mini-jeux japonais
     └── game.js       — moteur de jeu complet

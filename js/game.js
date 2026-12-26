@@ -71,6 +71,7 @@ const Game = (() => {
     let altarCardId = null;
     let isOpening = false;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let currentSekki = null;
 
     const RARITY_ORDER = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'];
 
@@ -2270,16 +2271,63 @@ const Game = (() => {
         setTimeout(() => el.remove(), duration);
     }
 
+    // ---- Sekki (24 micro-seasons) ----
+    function initSekki() {
+        currentSekki = getCurrentSekki();
+        const next = getNextSekki();
+        const progress = getSekkiProgress();
+        const season = SEASONS[currentSekki.season];
+
+        // Apply seasonal CSS custom properties
+        const root = document.documentElement;
+        root.style.setProperty('--sekki-color', currentSekki.color);
+        root.style.setProperty('--sekki-color-dim', currentSekki.colorDim);
+        root.style.setProperty('--season-bg-tint', season ? season.bgTint : 'transparent');
+        root.style.setProperty('--season-accent', season ? season.accent : currentSekki.color);
+
+        // Update header indicator
+        const el = document.getElementById('sekki-indicator');
+        if (el) {
+            el.innerHTML = `
+                <span class="sekki-kanji" style="color:${currentSekki.color}">${currentSekki.kanji}</span>
+                <span class="sekki-info">
+                    <span class="sekki-name">${currentSekki.nameFr}</span>
+                    <span class="sekki-countdown">${next.sekki.kanji} ${next.sekki.nameFr} dans ${next.daysRemaining}j</span>
+                </span>
+            `;
+            el.title = `${currentSekki.kanji} ${currentSekki.name} (${currentSekki.nameFr})\n${currentSekki.desc}\n\n« ${currentSekki.haiku} »\n\nProgression: ${progress.percent}% — ${progress.remaining}j restants\nProchain: ${next.sekki.kanji} ${next.sekki.nameFr} dans ${next.daysRemaining} jours`;
+            el.style.setProperty('--sekki-color', currentSekki.color);
+        }
+    }
+
     // ---- Particles ----
     function initParticles() {
         if (reducedMotion) return;
         const container = document.getElementById('particles');
         const hanafuda = getHanafudaMonth();
-        const symbols = ['神', '妖', '狐', '鬼', hanafuda.kanji, '⛩️', '✦', '🍃'];
+
+        // Use sekki particle type if available, otherwise fall back to defaults
+        let symbols, colors, particleClass;
+        if (currentSekki && typeof PARTICLE_TYPES !== 'undefined' && PARTICLE_TYPES[currentSekki.particle]) {
+            const pt = PARTICLE_TYPES[currentSekki.particle];
+            symbols = pt.symbols;
+            colors = pt.colors;
+            particleClass = currentSekki.particle;
+        } else {
+            symbols = ['神', '妖', '狐', '鬼', hanafuda.kanji, '⛩️', '✦', '🍃'];
+            colors = null;
+            particleClass = '';
+        }
+
         for (let i = 0; i < 20; i++) {
             const p = document.createElement('div');
-            p.className = `particle${Math.random() > 0.6 ? ' sakura' : ''}`;
+            p.className = `particle${particleClass ? ' ' + particleClass : ''}${!particleClass && Math.random() > 0.6 ? ' sakura' : ''}`;
             p.textContent = symbols[Math.floor(Math.random() * symbols.length)];
+            if (colors && colors.length > 0) {
+                const c = colors[Math.floor(Math.random() * colors.length)];
+                p.style.color = c;
+                p.style.textShadow = `0 0 10px ${c}`;
+            }
             p.style.left = `${Math.random() * 100}%`;
             p.style.animationDuration = `${15 + Math.random() * 20}s`;
             p.style.animationDelay = `${Math.random() * 20}s`;
@@ -2344,6 +2392,7 @@ const Game = (() => {
         load();
         regenStamina();
         MiniGames.init();
+        initSekki();
         initParticles();
         initNav();
         renderAll();
