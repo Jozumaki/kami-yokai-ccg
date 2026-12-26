@@ -3,7 +3,7 @@
    Offline-first caching for PWA support
    ================================================= */
 
-const CACHE_NAME = 'kami-yokai-v1';
+const CACHE_NAME = 'kami-yokai-v2';
 const STATIC_ASSETS = [
     './',
     './index.html',
@@ -12,6 +12,7 @@ const STATIC_ASSETS = [
     './js/images.js',
     './js/sekki.js',
     './js/audio.js',
+    './js/save-system.js',
     './js/mini-games.js',
     './js/game.js',
     './manifest.json',
@@ -73,16 +74,16 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // Static assets: cache-first
+    // Static assets: network-first (always fetch fresh, fall back to cache for offline)
     event.respondWith(
-        caches.match(event.request).then((cached) =>
-            cached || fetch(event.request).then((response) => {
+        fetch(event.request)
+            .then((response) => {
                 if (response.ok) {
                     const clone = response.clone();
                     caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
                 }
                 return response;
             })
-        )
+            .catch(() => caches.match(event.request))
     );
 });

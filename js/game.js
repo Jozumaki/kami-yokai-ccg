@@ -1532,10 +1532,9 @@ const Game = (() => {
 
                 // Swap face visibility at the midpoint of the 0.7s flip animation.
                 // At 350ms the card is edge-on (invisible), so the swap is seamless.
-                // JS-controlled display is used instead of CSS backface-visibility
-                // which fails in nested 3D contexts (preserve-3d on .card-inner).
+                // We REMOVE the back from the DOM entirely to guarantee no bleed-through.
                 setTimeout(() => {
-                    backEl.style.display = 'none';
+                    backEl.remove();
                     front.style.display = 'block';
                 }, 350);
 
@@ -1720,7 +1719,7 @@ const Game = (() => {
             flipCard.classList.add('flipped');
             AudioEngine.cardFlip();
             setTimeout(() => {
-                backEl.style.display = 'none';
+                backEl.remove();
                 front.style.display = 'block';
             }, 350);
             setTimeout(() => {
