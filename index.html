@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kami & Yokai — CCG</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Noto+Serif+JP:wght@300;400;600&family=Shippori+Mincho:wght@400;600;800&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div id="particles"></div>
+
+    <!-- Pack opening overlay -->
+    <div id="opening-overlay" class="hidden">
+        <div class="opening-container">
+            <div class="pack-visual" id="pack-visual">
+                <div class="pack-glow"></div>
+                <div class="pack-body">
+                    <div class="pack-seal" id="pack-seal">封</div>
+                    <div class="pack-text">KAMI & YOKAI</div>
+                    <div class="pack-subtext" id="pack-subtext">BOOSTER PACK</div>
+                </div>
+            </div>
+            <p class="opening-hint" id="opening-hint">Touche le paquet 3 fois pour l'ouvrir</p>
+            <div class="opening-progress" id="opening-progress"></div>
+        </div>
+    </div>
+
+    <!-- Card reveal overlay -->
+    <div id="reveal-overlay" class="hidden">
+        <div class="reveal-container">
+            <h2 class="reveal-title" id="reveal-title">Les esprits se manifestent...</h2>
+            <p class="reveal-subtitle" id="reveal-subtitle">Touche chaque carte pour la révéler</p>
+            <div class="reveal-cards" id="reveal-cards"></div>
+            <button class="btn-primary" id="reveal-continue" style="display:none;">Continuer</button>
+        </div>
+    </div>
+
+    <!-- Main App -->
+    <div id="app">
+        <header id="header">
+            <div class="header-left">
+                <h1 class="logo">神 <span>KAMI & YOKAI — CCG</span> 妖</h1>
+            </div>
+            <div class="header-right">
+                <div class="season-indicator" id="season-indicator" title="Événement saisonnier actif"></div>
+                <div class="streak-display" id="streak-display" style="display:none;">
+                    <span class="streak-flame">🔥</span>
+                    <span id="streak-count">0</span> jours
+                </div>
+                <div class="currency-display" id="currency-display">
+                    <span class="currency-icon">◈</span>
+                    <span id="currency-amount">0</span>
+                </div>
+                <button class="btn-icon" id="btn-save" title="Sauvegarde">💾</button>
+                <button class="btn-icon" id="btn-reset" title="Réinitialiser">↺</button>
+            </div>
+        </header>
+
+        <nav id="nav">
+            <button class="nav-btn active" data-view="shop">📦 Boutique</button>
+            <button class="nav-btn" data-view="collection">📖 Collection</button>
+            <button class="nav-btn" data-view="atelier">⚗️ Atelier</button>
+            <button class="nav-btn" data-view="arcade">🎮 Arcade</button>
+            <button class="nav-btn" data-view="stats">👤 Profil</button>
+        </nav>
+
+        <main id="main">
+            <!-- Shop View -->
+            <section id="view-shop" class="view active">
+                <div class="section-header">
+                    <h2>Sanctuaire des Esprits</h2>
+                    <p>Acquiers des reliquaires pour invoquer kami et yokai</p>
+                </div>
+                <div id="seasonal-banner"></div>
+                <div class="packs-grid" id="packs-grid"></div>
+                <div style="text-align:center;margin-top:32px;">
+                    <button class="btn-secondary" id="btn-odds">📊 Voir les probabilités</button>
+                </div>
+            </section>
+
+            <!-- Collection View (with sub-tabs: Cartes | Sets) -->
+            <section id="view-collection" class="view">
+                <div class="section-header">
+                    <h2>Grimoire des Esprits</h2>
+                    <p id="collection-stats">0 / 0 esprits invoqués</p>
+                </div>
+                <div class="sub-tab-bar" id="collection-subtabs">
+                    <button class="sub-tab-btn active" data-subtab="cards">🃏 Cartes</button>
+                    <button class="sub-tab-btn" data-subtab="sets">🍀 Sets</button>
+                </div>
+                <div id="collection-subtab-cards">
+                    <div class="collection-progress" id="collection-progress"></div>
+                    <div class="milestones-banner" id="milestones-banner"></div>
+                    <div id="collection-search-bar" style="display:flex;justify-content:center;gap:12px;margin-bottom:16px;flex-wrap:wrap;"></div>
+                    <div class="collection-filters" id="collection-filters"></div>
+                    <div class="collection-grid" id="collection-grid"></div>
+                </div>
+                <div id="collection-subtab-sets" class="hidden">
+                    <div id="sets-container"></div>
+                </div>
+            </section>
+
+            <!-- Atelier View (with sub-tabs: Fusion | Forge) -->
+            <section id="view-atelier" class="view">
+                <div class="section-header">
+                    <h2>Atelier Spirituel</h2>
+                    <p>Transmute et forge les esprits de ta collection</p>
+                </div>
+                <div class="sub-tab-bar" id="atelier-subtabs">
+                    <button class="sub-tab-btn active" data-subtab="fusion">⚗️ Fusion</button>
+                    <button class="sub-tab-btn" data-subtab="forge">🔨 Forge</button>
+                </div>
+                <div id="atelier-subtab-fusion">
+                    <p style="text-align:center;color:var(--text-secondary);font-size:14px;margin-bottom:24px;">
+                        Fusionne 5 esprits identiques pour en invoquer un de rareté supérieure
+                    </p>
+                    <div class="altar-container">
+                        <div class="altar-slot" id="altar-slot">
+                            <p class="altar-hint">Sélectionne une carte de ta collection<br>pour commencer la transmutation</p>
+                        </div>
+                        <div class="altar-controls" id="altar-controls" style="display:none;">
+                            <div class="altar-progress"><span id="altar-count">0</span> / 5</div>
+                            <button class="btn-primary" id="btn-fuse" disabled>Transmuter</button>
+                        </div>
+                    </div>
+                </div>
+                <div id="atelier-subtab-forge" class="hidden">
+                    <p style="text-align:center;color:var(--text-secondary);font-size:14px;margin-bottom:24px;">
+                        Désenchanté tes doublons en poussière, forge les esprits qui te manquent
+                    </p>
+                    <div id="craft-container"></div>
+                </div>
+            </section>
+
+            <!-- Arcade View -->
+            <section id="view-arcade" class="view">
+                <div class="section-header">
+                    <h2>Arcade des Matsuri</h2>
+                    <p>Joue aux jeux traditionnels japonais pour gagner des orbes spirituelles</p>
+                </div>
+                <div id="arcade-content"></div>
+            </section>
+
+            <!-- Stats View -->
+            <section id="view-stats" class="view">
+                <div class="section-header">
+                    <h2>Profil du Collectionneur</h2>
+                    <p>Tes statistiques et succès</p>
+                </div>
+                <div id="stats-container"></div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Card Detail Modal -->
+    <div id="card-modal" class="hidden">
+        <div class="modal-backdrop"></div>
+        <div class="modal-content">
+            <button class="modal-close" id="modal-close">✕</button>
+            <div id="modal-card"></div>
+            <div class="modal-info" id="modal-info"></div>
+        </div>
+    </div>
+
+    <!-- Odds Modal -->
+    <div id="odds-modal" class="hidden">
+        <div class="modal-backdrop"></div>
+        <div class="modal-content" style="flex-direction:column;max-width:500px;">
+            <button class="modal-close" id="odds-close">✕</button>
+            <h3 style="font-family:var(--font-jp);color:var(--accent-gold);margin-bottom:20px;text-align:center;">Probabilités de tirage</h3>
+            <div id="odds-content"></div>
+            <p style="color:var(--text-dim);font-size:11px;text-align:center;margin-top:20px;line-height:1.6;">
+                Système de pitié : après 10 packs sans Légendaire ou mieux,<br>le prochain pack en contient un garanti.
+            </p>
+        </div>
+    </div>
+
+    <div id="toast-container"></div>
+
+    <script src="js/cards.js"></script>
+    <script src="js/audio.js"></script>
+    <script src="js/mini-games.js"></script>
+    <script src="js/game.js"></script>
+</body>
+</html>

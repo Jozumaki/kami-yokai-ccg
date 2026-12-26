@@ -1,0 +1,632 @@
+/* =================================================
+   KAMI & YOKAI — Card Database v3 (definitive)
+   48 cards: kami, yokai, tsukumogami, yūrei,
+   Shichifukujin set. All public domain folklore.
+   ================================================= */
+
+const RARITY = {
+    COMMON:    { id: 'common',    name: 'Commun',    weight: 55, color: '#8a8a8a' },
+    UNCOMMON:  { id: 'uncommon',  name: 'Inhabituel', weight: 25, color: '#4a9e5c' },
+    RARE:      { id: 'rare',      name: 'Rare',       weight: 12, color: '#4a7ebb' },
+    EPIC:      { id: 'epic',      name: 'Épique',     weight: 6,  color: '#9b59b6' },
+    LEGENDARY: { id: 'legendary', name: 'Légendaire', weight: 1.8, color: '#e8a33d' },
+    MYTHIC:    { id: 'mythic',    name: 'Mythique',   weight: 0.2, color: '#e85555' },
+};
+
+const CARD_TYPE = {
+    KAMI:       { id: 'kami',       name: 'Kami',       kanji: '神' },
+    YOKAI:      { id: 'yokai',      name: 'Yōkai',      kanji: '妖' },
+    TSUKUMOGAMI:{ id: 'tsukumogami',name: 'Tsukumogami',kanji: '付' },
+    YUREI:      { id: 'yurei',      name: 'Yūrei',      kanji: '幽' },
+};
+
+const CARDS = [
+    // ===== COMMON =====
+    {
+        id: 'zashiki-warashi', name: 'Zashiki-warashi', nameJp: '座敷童子',
+        type: 'yokai', rarity: 'common', emoji: '👧',
+        desc: 'Esprit domestique espiègle qui apporte la fortune aux foyers qu\'il habite.',
+        lore: '"Là où réside le Zashiki-warashi, la richesse ne manque jamais. Mais gare à celui qui le chasse : la ruine s\'ensuit."',
+    },
+    {
+        id: 'kappa', name: 'Kappa', nameJp: '河童',
+        type: 'yokai', rarity: 'common', emoji: '🐢',
+        desc: 'Créature aquatique farceuse, amateur de concombres et de sumo.',
+        lore: '"Une courbette lui videra la tête de son eau et lui prendra toute son énergie."',
+    },
+    {
+        id: 'tanuki', name: 'Tanuki', nameJp: '狸',
+        type: 'yokai', rarity: 'common', emoji: '🦝',
+        desc: 'Esprit blaireau maître du déguisement et de la transformation.',
+        lore: '"Une feuille sur le front, et le Tanuki devient ce qu\'il veut."',
+    },
+    {
+        id: 'kamaitachi', name: 'Kamaitachi', nameJp: '鎌鼬',
+        type: 'yokai', rarity: 'common', emoji: '🌪️',
+        desc: 'Esprit belette qui chevauche les rafales de vent avec des lames pour griffes.',
+        lore: '"Le premier vous renverse, le second vous lacère, le troisième panse vos plaies."',
+    },
+    {
+        id: 'yama-uba', name: 'Yama-uba', nameJp: '山姥',
+        type: 'yokai', rarity: 'common', emoji: '🧙‍♀️',
+        desc: 'Sorcière des montagnes qui hante les sentiers isolés.',
+        lore: '"On dit qu\'elle offre l\'hospitalité aux voyageurs égarés. On dit aussi beaucoup d\'autres choses..."',
+    },
+    {
+        id: 'bake-zori', name: 'Bake-zōri', nameJp: '化け草履',
+        type: 'tsukumogami', rarity: 'common', emoji: '👡',
+        desc: 'Vieilles sandales de paille qui ont pris vie après cent ans de service.',
+        lore: '"Les objets abandonnés avec ingratitude peuvent se venger. Les Bake-zōri poursuivent ceux qui les jettent sans remerciement."',
+    },
+
+    // ===== UNCOMMON =====
+    {
+        id: 'kitsune', name: 'Kitsune', nameJp: '狐',
+        type: 'yokai', rarity: 'uncommon', emoji: '🦊',
+        desc: 'Renard esprit doué de magie illusionniste, messager d\'Inari.',
+        lore: '"Plus ses queues sont nombreuses, plus sa sagesse est grande. Un Kitsune centenaire peut avoir jusqu\'à neuf queues."',
+    },
+    {
+        id: 'tengu', name: 'Tengu', nameJp: '天狗',
+        type: 'yokai', rarity: 'uncommon', emoji: '👺',
+        desc: 'Guerrier corbeau au nez long, maître incontesté des arts martiaux.',
+        lore: '"Celui qui cherche la voie de l\'épée doit d\'abord survivre à l\'enseignement du Tengu."',
+    },
+    {
+        id: 'oni', name: 'Oni', nameJp: '鬼',
+        type: 'yokai', rarity: 'uncommon', emoji: '😈',
+        desc: 'Démon cornu à la force colossale, portant un kanabō clouté.',
+        lore: '"Lors de Setsubun, on leur lance des haricots en criant \'Oni wa soto, fuku wa uchi\' — démons dehors, chance dedans."',
+    },
+    {
+        id: 'yuki-onna', name: 'Yuki-onna', nameJp: '雪女',
+        type: 'yokai', rarity: 'uncommon', emoji: '❄️',
+        desc: 'Esprit de la neige d\'une beauté glaciale, apparition des nuits d\'hiver.',
+        lore: '"Elle souffle sa glace mortelle sur les égarés. Pourtant, certains contes la dépeignent capable d\'amour."',
+    },
+    {
+        id: 'kasa-obake', name: 'Kasa-obake', nameJp: '唐傘お化け',
+        type: 'tsukumogami', rarity: 'uncommon', emoji: '☂️',
+        desc: 'Vieux parapluie à une jambe qui saute joyeusement dans la pluie.',
+        lore: '"Le plus inoffensif des tsukumogami. Il adore la pluie et n\'a qu\'un œil et une langue qui pend."',
+    },
+    {
+        id: 'chouchin-obake', name: 'Chōchin-obake', nameJp: '提灯お化け',
+        type: 'tsukumogami', rarity: 'uncommon', emoji: '🏮',
+        desc: 'Lanterne de papier abandonnée qui souffle des flammes bleues.',
+        lore: '"Les lanternes jetées sans cérémonie peuvent garder rancune. On lesapaise en leur offrant une dernière nuit de lumière."',
+    },
+
+    // ===== RARE =====
+    {
+        id: 'inari', name: 'Inari', nameJp: '稲荷神',
+        type: 'kami', rarity: 'rare', emoji: '⛩️',
+        desc: 'Kami du riz, de la prospérité et des renards, aux formes multiples.',
+        lore: '"Des milliers de sanctuaires lui sont dédiés, gardés par des statues de renards aux bavoirs rouges."',
+    },
+    {
+        id: 'tenjin', name: 'Tenjin', nameJp: '天神',
+        type: 'kami', rarity: 'rare', emoji: '📚',
+        desc: 'Kami de la connaissance, esprit de Sugawara no Michizane.',
+        lore: '"Les étudiants lui adressent leurs prières avant les examens. Les pruniers fleurissent en son honneur."',
+    },
+    {
+        id: 'benzaiten', name: 'Benzaiten', nameJp: '弁財天',
+        type: 'kami', rarity: 'rare', emoji: '🎵', set: 'shichifukujin',
+        desc: 'Seule femme des Sept Dieux de la Chance. Déesse de la musique, des arts et de l\'éloquence.',
+        lore: '"Elle joue du biwa et fait danser les dragons. Son sanctuaire sur l\'île d\'Enoshima attire musiciens et artistes."',
+    },
+    {
+        id: 'ebisu', name: 'Ebisu', nameJp: '恵比寿',
+        type: 'kami', rarity: 'rare', emoji: '🎣', set: 'shichifukujin',
+        desc: 'Dieu de la Chance des pêcheurs et du commerce. L\'un des Sept Dieux de la Chance, d\'ascendance japonaise pure.',
+        lore: '"Sourd mais souriant, il porte une canne à pêche et un pagre sous le bras. Les marchands l\'invoquent pour les bonnes affaires."',
+    },
+    {
+        id: 'daikokuten', name: 'Daikokuten', nameJp: '大黒天',
+        type: 'kami', rarity: 'rare', emoji: '🍚', set: 'shichifukujin',
+        desc: 'Dieu de la Chance de la richesse et de l\'agriculture, au visage souriant et au sac sans fond.',
+        lore: '"Posé sur des ballots de riz, un marteau magique à la main. Il fait croître les richesses comme les récoltes."',
+    },
+    {
+        id: 'nurikabe', name: 'Nurikabe', nameJp: 'ぬりかべ',
+        type: 'yokai', rarity: 'rare', emoji: '🧱',
+        desc: 'Mur invisible qui bloque les voyageurs sur les chemins nocturnes.',
+        lore: '"Impossible de le contourner. La seule issue : attendre qu\'il s\'ennuie et s\'en aille."',
+    },
+    {
+        id: 'biwa-bokuboku', name: 'Biwa-bokuboku', nameJp: '琵琶牧々',
+        type: 'tsukumogami', rarity: 'rare', emoji: '🪕',
+        desc: 'Vieux luth biwa devenu esprit, qui joue de lui-même la nuit.',
+        lore: '"De son instrument s\'échappe une musique mélancolique. On dit qu\'il joue pour les masters qu\'il a servis."',
+    },
+    {
+        id: 'onryo', name: 'Onryō', nameJp: '怨霊',
+        type: 'yurei', rarity: 'rare', emoji: '👻',
+        desc: 'Esprit vengeur d\'une personne morte dans la haine ou le désespoir.',
+        lore: '"Vêtu de blanc, cheveux noirs défaits. Sa vengeance frappe quiconque croise son chemin, coupable ou non."',
+    },
+    {
+        id: 'ubume', name: 'Ubume', nameJp: '産女',
+        type: 'yurei', rarity: 'rare', emoji: '🤱',
+        desc: 'Esprit d\'une mère morte en couches, qui revient acheter des douceurs pour son enfant.',
+        lore: '"Les pièces qu\'elle donne se transforment en feuilles mortes. Son amour survit à la mort, mais pas à l\'aube."',
+    },
+
+    // ===== EPIC =====
+    {
+        id: 'raijin', name: 'Raijin', nameJp: '雷神',
+        type: 'kami', rarity: 'epic', emoji: '⚡',
+        desc: 'Kami du tonnerre et de la foudre, tambourinant sur ses tambours célestes.',
+        lore: '"Quand gronde le tonnerre en été, on cache son nombril pour ne pas qu\'il le dévore."',
+    },
+    {
+        id: 'fujin', name: 'Fujin', nameJp: '風神',
+        type: 'kami', rarity: 'epic', emoji: '🍃',
+        desc: 'Kami du vent, frère jumeau de Raijin, portant un sac des bourrasques.',
+        lore: '"D\'un signe de son sac, il déchaîne les tempêtes ou apaise les cieux."',
+    },
+    {
+        id: 'tsukuyomi', name: 'Tsukuyomi', nameJp: '月読命',
+        type: 'kami', rarity: 'epic', emoji: '🌙',
+        desc: 'Kami de la lune et du temps, frère d\'Amaterasu et de Susanoo.',
+        lore: '"Il compte les jours et mesure les nuits. Son regard froid éclaire le chemin des âmes."',
+    },
+    {
+        id: 'bishamonten', name: 'Bishamonten', nameJp: '毘沙門天',
+        type: 'kami', rarity: 'epic', emoji: '🗡️', set: 'shichifukujin',
+        desc: 'Dieu de la Chance guerrier, protecteur des foyers et vainqueur des démons. Porte une pagode sur la paume.',
+        lore: '"L\'un des Quatre Rois Célestes. Son visage feroce inspire autant la crainte que la confiance."',
+    },
+    {
+        id: 'fukurokuju', name: 'Fukurokuju', nameJp: '福禄寿',
+        type: 'kami', rarity: 'epic', emoji: '🧠', set: 'shichifukujin',
+        desc: 'Dieu de la Chance de la sagesse et de la longévité, au front proéminent.',
+        lore: '"Son nom unit bonheur (fuku), prospérité (roku) et longévité (ju). Il est souvent accompagné d\'une grue et d\'une tortue."',
+    },
+    {
+        id: 'okiku', name: 'Okiku', nameJp: 'お菊',
+        type: 'yurei', rarity: 'epic', emoji: '🍽️',
+        desc: 'Fantôme de la servante du château de Himeji, qui compte eternellement les assiettes précieuses.',
+        lore: '"\'Une... deux... trois...\' Elle compte jusqu\'à neuf, car la dixième assiette fut brisée. Son comptage hantera à jamais le puits."',
+    },
+    {
+        id: 'goryo', name: 'Goryō', nameJp: '御霊',
+        type: 'yurei', rarity: 'epic', emoji: '💀',
+        desc: 'Esprit vengeur d\'un noble mort injustement, capable de causer épidémies et catastrophes.',
+        lore: '"On les apaise par des festivals — les matsuri sont nés pour calmer leur colère. Le Gion Matsuri en est un exemple."',
+    },
+    {
+        id: 'morinji-okama', name: 'Morinji-no-okama', nameJp: '守林院の釜',
+        type: 'tsukumogami', rarity: 'epic', emoji: '🫖',
+        desc: 'Bouilloire magique du temple Morinji, ancienne forme d\'un tanuki moine.',
+        lore: '"Le moine tanuki se transforma en bouilloire pour méditer. Quand on la fait bouillir, elle projette des feuilles et des pièces d\'or."',
+    },
+
+    // ===== LEGENDARY =====
+    {
+        id: 'amaterasu', name: 'Amaterasu', nameJp: '天照大神',
+        type: 'kami', rarity: 'legendary', emoji: '☀️',
+        desc: 'Grande kami du soleil, souveraine du paradis céleste et ancêtre de la lignée impériale.',
+        lore: '"Quand elle se cacha dans une grotte, le monde plongea dans les ténèbres. Huit millions de kami durent user de ruse pour la faire sortir."',
+    },
+    {
+        id: 'susanoo', name: 'Susanoo', nameJp: '須佐之男命',
+        type: 'kami', rarity: 'legendary', emoji: '⛈️',
+        desc: 'Kami des tempêtes et des océans, vainqueur du serpent Yamata no Orochi.',
+        lore: '"De ses larmes naquirent les rivières. De sa colère, les tempêtes. De son épée, la paix des provinces."',
+    },
+    {
+        id: 'yamata-orochi', name: 'Yamata no Orochi', nameJp: '八岐大蛇',
+        type: 'yokai', rarity: 'legendary', emoji: '🐍',
+        desc: 'Serpent colossal à huit têtes et huit queues, fléau des provinces d\'Izumo.',
+        lore: '"Ses yeux sont des lanternes rougeoyantes. Huit vallées, huit têtes, une seule fin : l\'épée de Susanoo."',
+    },
+    {
+        id: 'kagutsuchi', name: 'Kagutsuchi', nameJp: '迦具土神',
+        type: 'kami', rarity: 'legendary', emoji: '🔥',
+        desc: 'Kami du feu dont la naissance brûla sa mère Izanami.',
+        lore: '"Décapité par son père en deuil, son sang donna naissance à des myriades de divinités."',
+    },
+    {
+        id: 'ryujin', name: 'Ryūjin', nameJp: '龍神',
+        type: 'kami', rarity: 'legendary', emoji: '🐉',
+        desc: 'Roi dragon des mers, maître du palais sous-marin Ryūgū-jō et des marées.',
+        lore: '"Des perles de marée à la couronne de corail, tout dans son palais est fait des trésors des profondeurs."',
+    },
+    {
+        id: 'jurojin', name: 'Jurōjin', nameJp: '寿老人',
+        type: 'kami', rarity: 'legendary', emoji: '📜', set: 'shichifukujin',
+        desc: 'Dieu de la Chance de la longévité, au long crâne chauve. Basé sur une figure historique.',
+        lore: '"Il porte un bâton auquel est attachée la rouleau de la sagesse du monde. Les grues et les tortues, symboles de longue vie, le suivent."',
+    },
+    {
+        id: 'hotei', name: 'Hotei', nameJp: '布袋',
+        type: 'kami', rarity: 'legendary', emoji: '😂', set: 'shichifukujin',
+        desc: 'Dieu de la Chance de la joie et de l\'abondance, moine bouddhiste au ventre rebondi.',
+        lore: '"Son sac ne se vide jamais. Les enfants lui touchent le ventre pour la chance. C\'est lui, le \'Bouddha riant\' que l\'on connaît en Occident."',
+    },
+
+    // ===== MYTHIC =====
+    {
+        id: 'izanami-izanagi', name: 'Izanami & Izanagi', nameJp: 'イザナミ・イザナギ',
+        type: 'kami', rarity: 'mythic', emoji: '🪞',
+        desc: 'Les premiers kami, créateurs du Japon. Leur amour et leur séparation donnèrent naissance au monde.',
+        lore: '"De leur lance trempée dans l\'océan primordial goutta la première île. De leur union naquirent les kami, les hommes et les îles du Japon."',
+    },
+    {
+        id: 'shuten-doji', name: 'Shuten-dōji', nameJp: '酒呑童子',
+        type: 'yokai', rarity: 'mythic', emoji: '🍶',
+        desc: 'Roi des Oni, démon de l\'ivresse au château de Rashōmon, au pouvoir sans égal.',
+        lore: '"Son sake n\'est pas fait de riz, mais des espoirs des hommes. Une goutte suffit à oublier son nom, sa vie, son âme."',
+    },
+    {
+        id: 'kue', name: 'Kue', nameJp: '鵺',
+        type: 'yokai', rarity: 'mythic', emoji: '🦅',
+        desc: 'Chimère impériale : tête de singe, corps de tanuki, queue de serpent, voix de rossignol.',
+        lore: '"Ses cris déchirent les nuits de Kyoto. Il fallut tout l\'archer Minamoto no Yorimasa pour abattre cette abomination."',
+    },
+
+    // ===== EXTENSION 1 : "LES CENT ESPRITS" — 25 cartes =====
+
+    // --- COMMON (4) ---
+    {
+        id: 'azuki-arai', name: 'Azuki-arai', nameJp: '小豆洗い',
+        type: 'yokai', rarity: 'common', emoji: '🫧',
+        desc: 'Esprit invisible qui lave des haricots azuki dans les rivières, la nuit.',
+        lore: '"On ne le voit jamais, seulement on l\'entend : \'chac-chac-chac\' dans l\'eau sombre. Si tu réponds, il ne reviendra jamais."',
+    },
+    {
+        id: 'betobeto-san', name: 'Betobeto-san', nameJp: 'べとべとさん',
+        type: 'yokai', rarity: 'common', emoji: '👣',
+        desc: 'Esprit qui suit les voyageurs nocturnes en imitant leurs pas.',
+        lore: '"Derrière toi sur le chemin sombre, des pas qui se superposent aux tiens. Ne te retourne pas. Laisse-le te suivre jusqu\'à chez toi."',
+    },
+    {
+        id: 'akaname', name: 'Akaname', nameJp: '垢なめ',
+        type: 'yokai', rarity: 'common', emoji: '👅',
+        desc: 'Petite créature qui lèche la crasse oubliée dans les salles de bain sales.',
+        lore: '"Il ne représente aucun danger, sauf pour ta dignité. Une salle de bain propre le prive de nourriture — c\'est sa seule faiblesse."',
+    },
+    {
+        id: 'tofu-kozo', name: 'Tofu-kozō', nameJp: '豆腐小僧',
+        type: 'yokai', rarity: 'common', emoji: '⬜',
+        desc: 'Petit esprit blanc et tremblotant qui se promène la nuit en portant du tofu.',
+        lore: '"Fragile comme le tofu qu\'il porte. Une legsère brise peut le disperser. On dit qu\'il est né des tofu oubliés sur les autels."',
+    },
+
+    // --- UNCOMMON (4) ---
+    {
+        id: 'noppera-bo', name: 'Noppera-bō', nameJp: 'のっぺらぼう',
+        type: 'yokai', rarity: 'uncommon', emoji: '👤',
+        desc: 'Esprit sans visage qui emprunte l\'apparence de proches avant de révéler son vide.',
+        lore: '"Il marche comme un ami, parle comme un ami. Puis il se frotte le visage... et il n\'y a plus rien. Ni yeux, ni nez, ni bouche. Juste du vide."',
+    },
+    {
+        id: 'okuri-inu', name: 'Okuri-inu', nameJp: '送り犬',
+        type: 'yokai', rarity: 'uncommon', emoji: '🐕',
+        desc: 'Chien spectral qui escort les voyageurs sur les routes de montagne isolées.',
+        lore: '"Il te suit sans jamais attaquer. Mais si tu trébuches ou montres de la peur, il se jette sur toi. Reste debout, reste calme."',
+    },
+    {
+        id: 'nurarihyon', name: 'Nurarihyon', nameJp: 'ぬらりひょん',
+        type: 'yokai', rarity: 'uncommon', emoji: '🎩',
+        desc: 'Seigneur des yōkai qui s\'invite sans façon dans les demeures et s\'y installe.',
+        lore: '"Il entre chez toi sans être invité et s\'installe comme chez lui. Les autres yōkai le respectent comme leur chef — le Grand Seigneur des Ombres."',
+    },
+    {
+        id: 'waira', name: 'Waira', nameJp: 'わいら',
+        type: 'yokai', rarity: 'uncommon', emoji: '🌨️',
+        desc: 'Esprit de la neige qui prend l\'apparence d\'un enfant pour attirer les voyageurs.',
+        lore: '"Un petit garçon seul dans la tempête de neige, qui tend les bras. Si tu t\'approches pour l\'aider, le froid de son corps te gèle sur place."',
+    },
+
+    // --- RARE (5) ---
+    {
+        id: 'nekomata', name: 'Nekomata', nameJp: '猫又',
+        type: 'yokai', rarity: 'rare', emoji: '🐈‍⬛',
+        desc: 'Chat à la queue fourchue doué de nécromancie et de danse mortelle.',
+        lore: '"Les vieux chats dont la queue se divise en deux deviennent des Nekomata. Ils dansent sur les cadavres et contrôlent les morts qu\'ils ont dévorés."',
+    },
+    {
+        id: 'ittan-momen', name: 'Ittan-momen', nameJp: '一反木綿',
+        type: 'yokai', rarity: 'rare', emoji: '🧣',
+        desc: 'Rouleau de coton volant qui attaque en enveloppant les visages des voyageurs.',
+        lore: '"Un tissu de trois mètres qui vole la nuit dans la préfecture de Kagoshima. Il se colle au visage et aspire la chaleur du corps jusqu\'à l\'asphyxie."',
+    },
+    {
+        id: 'mikoshi-nyudo', name: 'Mikoshi-nyūdō', nameJp: '見越入道',
+        type: 'yokai', rarity: 'rare', emoji: '🧘',
+        desc: 'Moine géant au cou extensible qui espionne par-dessus les écrans et les murs.',
+        lore: '"D\'abord tu vois ses yeux au-dessus du paravent. Puis son visage descend, souriant. Son cou s\'allonge de plus en plus jusqu\'à toi."',
+    },
+    {
+        id: 'sukunahikona', name: 'Sukunahikona', nameJp: '少彦名',
+        type: 'kami', rarity: 'rare', emoji: '🌿',
+        desc: 'Petit kami de la médecine et des sources chaudes, compagnon d\'Ōkuninushi.',
+        lore: '"Aussi petit qu\'un grain de millet, il navigue dans une coquille de mousse. Il enseigna aux hommes l\'art de guérir et de préparer les onguents."',
+    },
+    {
+        id: 'kameosa', name: 'Kameosa', nameJp: 'かめおさ',
+        type: 'tsukumogami', rarity: 'rare', emoji: '🏺',
+        desc: 'Vieille jarre à saké devenue esprit, qui offre des boissons aux voyageurs perdus.',
+        lore: '"Cent ans de saké dans une jarre, et l\'esprit s\'éveille. Elle propose son contenu à ceux qui se sont égarés — mais le saké des tsukumogami enivre l\'âme."',
+    },
+
+    // --- EPIC (8) ---
+    {
+        id: 'tsuchigumo', name: 'Tsuchigumo', nameJp: '土蜘蛛',
+        type: 'yokai', rarity: 'epic', emoji: '🕷️',
+        desc: 'Araignée colossale du sol qui tisse des pièges souterrains dans les provinces lointaines.',
+        lore: '"Dans les provinces rebelles à la cour impériale, les Tsuchigumo tissent leurs toiles souterraines. Il fallut une armée entière pour les vaincre."',
+    },
+    {
+        id: 'umibozu', name: 'Umibōzu', nameJp: '海坊主',
+        type: 'yokai', rarity: 'epic', emoji: '🌊',
+        desc: 'Moine marin colossal qui émergent des vagues pour détruire les navires.',
+        lore: '"Quand la mer se calme trop soudainement, méfie-toi. Une silhouette massive émerge, bras levés. Elle demande une cuve — remplis-la par le bas et elle noie tout."',
+    },
+    {
+        id: 'futakuchi-onna', name: 'Futakuchi-onna', nameJp: '二口女',
+        type: 'yokai', rarity: 'epic', emoji: '👄',
+        desc: 'Femme maudite avec une seconde bouche dans le dos de la tête, qui dévore tout.',
+        lore: '"La bouche du dos murmure des insultes et mord les cheveux pour se nourrir. Elle mange le double, et pourtant la femme maigrit de plus en plus."',
+    },
+    {
+        id: 'sarutahiko', name: 'Sarutahiko', nameJp: '猿田彦',
+        type: 'kami', rarity: 'epic', emoji: '🧭',
+        desc: 'Kami des carrefours et des chemins, au nez long qui illumine la route des dieux.',
+        lore: '"Son nez rougeoyant éclairait le chemin de Takamagahara jusqu\'à la terre. Il guida Ninigi-no-Mikoto dans sa descente céleste — et épousa la danseuse Ame-no-Uzume."',
+    },
+    {
+        id: 'ame-no-uzume', name: 'Ame-no-Uzume', nameJp: '天鈿女命',
+        type: 'kami', rarity: 'epic', emoji: '💃',
+        desc: 'Kami de l\'aube, de la danse et de la joie, qui fit rire les dieux pour sortir Amaterasu de sa grotte.',
+        lore: '"Elle dansa si follement qu\'elle en perdit ses vêtements. Les huit millions de kami éclatèrent de rire — et Amaterasu, curieuse, sortit de sa grotte. Le soleil revint."',
+    },
+    {
+        id: 'takemikazuchi', name: 'Takemikazuchi', nameJp: '武甕槌',
+        type: 'kami', rarity: 'epic', emoji: '🗡️',
+        desc: 'Kami du tonnerre et de l\'épée, né du sang de Kagutsuchi, maître des arts martiaux.',
+        lore: '"Quand Izanagi décapita Kagutsuchi, le sang jailli sur son épée donna naissance à Takemikazuchi. Sa lame tonne encore dans les cieux."',
+    },
+    {
+        id: 'ungaikyo', name: 'Ungaikyō', nameJp: '雲外鏡',
+        type: 'tsukumogami', rarity: 'epic', emoji: '🪞',
+        desc: 'Miroir ancien devenu esprit, qui montre non pas le visage mais le cœur de celui qui regarde.',
+        lore: '"Après cent ans de reflets, le miroir s\'éveille. Il ne montre plus ton visage, mais tes intentions cachées. Peu supportent sa vérité."',
+    },
+    {
+        id: 'otsuyu', name: 'Otsuyu', nameJp: 'お露',
+        type: 'yurei', rarity: 'epic', emoji: '💧',
+        desc: 'Fantôme de la servante aimée, l\'un des Trois Grands Yūrei du Japon avec Okiku et Oiwa.',
+        lore: '"Morte d\'amour non partagé, elle hante la lanterne de pierre où elle attendait son bien-aimé. Les nuits de pluie, on entend ses sanglots dans l\'eau."',
+    },
+
+    // --- LEGENDARY (4) ---
+    {
+        id: 'gashadokuro', name: 'Gashadokuro', nameJp: 'がしゃどくろ',
+        type: 'yokai', rarity: 'legendary', emoji: '💀',
+        desc: 'Squelette géant formé des os de ceux morts sans sépulture, quinze fois plus grand qu\'un homme.',
+        lore: '"Après les famines et les batailles, les os oubliés s\'assemblent dans la rancune. Un bourdonnement dans les oreilles annonce sa venue. Il mord la tête et boit le sang."',
+    },
+    {
+        id: 'hachiman', name: 'Hachiman', nameJp: '八幡神',
+        type: 'kami', rarity: 'legendary', emoji: '🏹',
+        desc: 'Kami du guerre et des archers, protecteur du Japon et de la lignée impériale.',
+        lore: '"Dieu synchrétique du bouddhisme et du shintoïsme. Les samouraïs portaient son étendard. Des millions de sanctuaires lui sont dédiés à travers le Japon."',
+    },
+    {
+        id: 'okuninushi', name: 'Ōkuninushi', nameJp: '大国主',
+        type: 'kami', rarity: 'legendary', emoji: '🏔️',
+        desc: 'Grande kami de la nation, constructeur du monde terrestre et maître des relations.',
+        lore: '"Il parcourut le Japon pour le créer et le pacifier. Sa générosité lui valut de nombreuses épouses, et sa sagesse fit de lui le seigneur d\'Izumo."',
+    },
+    {
+        id: 'oiwa', name: 'Oiwa', nameJp: 'お岩',
+        type: 'yurei', rarity: 'legendary', emoji: '😱',
+        desc: 'Le fantôme le plus célèbre du Japon, trahi et empoisonné par son mari dans le Yotsuya Kaidan.',
+        lore: '"Son visage se dissolvait par le poison, ses cheveux tombaient. Revenant en onryō, elle hante toute actrice qui joue son rôle. Son rire se brise dans les théâtres."',
+    },
+];
+
+// ===== EXTENSIONS (monthly content drops) =====
+// Structure for adding new card sets over time.
+// Each extension groups cards thematically and can have its own pack.
+const EXTENSIONS = [
+    {
+        id: 'base-set',
+        name: 'Set de Base',
+        nameJp: '基本',
+        description: 'Les Cent Esprits — la collection fondatrice du sanctuaire.',
+        icon: '⛩️',
+        releaseDate: null, // Always available
+        cardIds: null, // null = all cards without an extension tag
+    },
+    // Future extensions example:
+    // {
+    //     id: 'winter-spirits',
+    //     name: 'Esprits de l\'Hiver',
+    //     nameJp: '冬の精霊',
+    //     description: 'Les esprits de la neige et du froid.',
+    //     icon: '❄️',
+    //     releaseDate: '2025-12-01',
+    //     cardIds: ['yuki-onna', 'waira', /* ...new cards... */],
+    // },
+];
+
+// ===== SETS =====
+const SETS = [
+    {
+        id: 'shichifukujin',
+        name: 'Shichifukujin',
+        nameJp: '七福神',
+        desc: 'Les Sept Dieux de la Chance',
+        longDesc: 'Collectionner les 7 Dieux de la Chance — comme les netsuke traditionnels — accorde une bénédiction permanente : +15% de chance sur toutes les raretés.',
+        cardIds: ['ebisu', 'daikokuten', 'bishamonten', 'benzaiten', 'fukurokuju', 'jurojin', 'hotei'],
+        reward: { type: 'luck', value: 0.15, label: '+15% chance permanente' },
+        icon: '🍀',
+    },
+];
+
+// ===== HANAFUDA — 12 mois, 12 fleurs (card back themes) =====
+const HANAFUDA_MONTHS = [
+    { month: 0,  flower: 'Matsu',    kanji: '松', meaning: 'Pin',        color: '#2d4a2d' },
+    { month: 1,  flower: 'Ume',      kanji: '梅', meaning: 'Prunier',    color: '#8a3a4a' },
+    { month: 2,  flower: 'Sakura',   kanji: '桜', meaning: 'Cerisier',   color: '#c97a8a' },
+    { month: 3,  flower: 'Fuji',     kanji: '藤', meaning: 'Glycine',    color: '#7a6a9a' },
+    { month: 4,  flower: 'Ayame',    kanji: '菖蒲', meaning: 'Iris',     color: '#4a6a8a' },
+    { month: 5,  flower: 'Botan',    kanji: '牡丹', meaning: 'Pivoine',  color: '#a84a5a' },
+    { month: 6,  flower: 'Hagi',     kanji: '萩', meaning: 'Lespédéza',  color: '#8a5a7a' },
+    { month: 7,  flower: 'Susuki',   kanji: '芒', meaning: 'Herbe à écus', color: '#9a8a4a' },
+    { month: 8,  flower: 'Kiku',     kanji: '菊', meaning: 'Chrysanthème', color: '#c9a962' },
+    { month: 9,  flower: 'Momiji',   kanji: '紅葉', meaning: 'Érable',   color: '#b84a2a' },
+    { month: 10, flower: 'Yanagi',   kanji: '柳', meaning: 'Saule',      color: '#5a7a4a' },
+    { month: 11, flower: 'Kiri',     kanji: '桐', meaning: 'Paulownia',  color: '#6a5a8a' },
+];
+
+// ===== SEASONAL PACKS (based on real date) =====
+const SEASONAL_PACKS = [
+    {
+        id: 'shogatsu', name: 'Fukubukuro du Nouvel An', nameJp: '福袋',
+        months: [0], desc: 'Le sac surprise du Nouvel An. Les kami de la chance y sont plus nombreux.',
+        price: 200, cards: 5, guaranteedRare: true, bonusCurrency: 20,
+        boostedType: 'kami', boostFactor: 2.0, visualClass: 'premium', seal: '福',
+        cardBackMonth: 0,
+    },
+    {
+        id: 'setsubun', name: 'Reliquaire de Setsubun', nameJp: '節分',
+        months: [1], desc: '"Oni wa soto, fuku wa uchi !" Les démons se manifestent en masse — et les haricots de la chance avec eux.',
+        price: 200, cards: 5, guaranteedRare: true, bonusCurrency: 20,
+        boostedCards: ['oni', 'shuten-doji'], boostFactor: 3.0, visualClass: 'standard', seal: '豆',
+        cardBackMonth: 1,
+    },
+    {
+        id: 'hanami', name: 'Reliquaire du Hanami', nameJp: '花見',
+        months: [2, 3], desc: 'Sous les cerisiers en fleurs, les esprits printaniers se révèlent. Éphémères comme les sakura.',
+        price: 250, cards: 5, guaranteedRare: true, bonusCurrency: 30,
+        boostedRarity: 'epic', boostFactor: 1.5, visualClass: 'premium', seal: '桜',
+        cardBackMonth: 2,
+    },
+    {
+        id: 'tanabata', name: 'Reliquaire de Tanabata', nameJp: '七夕',
+        months: [6], desc: 'La nuit où Orihime et Hikoboshi se retrouvent. Écrivez votre vœu, les étoiles l\'exauceront peut-être.',
+        price: 250, cards: 5, guaranteedRare: true, bonusCurrency: 30,
+        boostedRarity: 'legendary', boostFactor: 1.8, visualClass: 'premium', seal: '星',
+        cardBackMonth: 6,
+    },
+    {
+        id: 'obon', name: 'Reliquaire d\'Obon', nameJp: 'お盆',
+        months: [7], desc: 'Le retour des ancêtres. Les yūrei sont particulièrement actifs cette nuit-là...',
+        price: 300, cards: 5, guaranteedRare: true, bonusCurrency: 40,
+        boostedType: 'yurei', boostFactor: 3.0, visualClass: 'ultimate', seal: '盆',
+        cardBackMonth: 7,
+    },
+    {
+        id: 'tsukimi', name: 'Reliquaire du Tsukimi', nameJp: '月見',
+        months: [8], desc: 'Contemplation de la pleine lune d\'automne. Tsukuyomi veille, et les probabilités mythiques s\'éveillent.',
+        price: 400, cards: 5, guaranteedRare: true, guaranteedEpic: true, bonusCurrency: 50,
+        boostedRarity: 'mythic', boostFactor: 3.0, visualClass: 'ultimate', seal: '月',
+        cardBackMonth: 8,
+    },
+    {
+        id: 'autumn', name: 'Reliquaire des Érables', nameJp: '紅葉',
+        months: [9, 10], desc: 'Les momiji rougissent. Les tsukumogami sortent de leur sommeil automnal.',
+        price: 250, cards: 5, guaranteedRare: true, bonusCurrency: 30,
+        boostedType: 'tsukumogami', boostFactor: 2.5, visualClass: 'premium', seal: '楓',
+        cardBackMonth: 9,
+    },
+    {
+        id: 'yearend', name: 'Reliquaire de Fin d\'Année', nameJp: '大晦日',
+        months: [11], desc: 'Ōmisoka. On purge l\'ancienne année pour accueillir la nouvelle. Dernière chance de l\'an.',
+        price: 350, cards: 5, guaranteedRare: true, guaranteedEpic: true, bonusCurrency: 50,
+        boostedRarity: 'legendary', boostFactor: 2.0, visualClass: 'ultimate', seal: '年',
+        cardBackMonth: 11,
+    },
+];
+
+// ===== STANDARD PACKS =====
+const PACKS = [
+    {
+        id: 'standard', name: 'Reliquaire Standard', nameJp: '標準',
+        desc: 'Un reliquaire scellé contenant 5 esprits. Le choix des néophytes.',
+        price: 100, cards: 5, guaranteedRare: false, bonusCurrency: 0,
+        visualClass: 'standard', seal: '封',
+    },
+    {
+        id: 'premium', name: 'Reliquaire Précieux', nameJp: '貴重',
+        desc: '5 esprits dont au moins un Rare ou mieux. Pour les collectionneurs avertis.',
+        price: 250, cards: 5, guaranteedRare: true, bonusCurrency: 0,
+        visualClass: 'premium', seal: '貴',
+    },
+    {
+        id: 'ultimate', name: 'Reliquaire Suprême', nameJp: '最高',
+        desc: '5 esprits dont au moins un Épique ou mieux. Les plus grands esprits y sont scellés.',
+        price: 500, cards: 5, guaranteedRare: true, guaranteedEpic: true, bonusCurrency: 50,
+        visualClass: 'ultimate', seal: '極',
+    },
+];
+
+// ===== GAME CONFIG =====
+const DAILY_REWARD = 50;
+const STARTING_CURRENCY = 300;
+const PITY_LIMIT = 10;
+const STREAK_BONUSES = { 3: 25, 7: 100, 14: 250, 30: 500 };
+
+// ===== CRAFT SYSTEM =====
+// Disenchant duplicates into dust, craft specific cards with dust
+const DISENCHANT_VALUES = {
+    common: 5, uncommon: 15, rare: 40, epic: 100, legendary: 250, mythic: 600,
+};
+const CRAFT_COSTS = {
+    common: 20, uncommon: 60, rare: 160, epic: 400, legendary: 1000, mythic: 2400,
+};
+
+// ===== QUESTS =====
+const DAILY_QUESTS = [
+    { id: 'daily-packs', name: 'Ouverture Ritual', desc: 'Ouvre 3 packs', icon: '📦', target: 3, reward: 50, type: 'packsOpened' },
+    { id: 'daily-minigames', name: 'Esprit Festif', desc: 'Joue 2 mini-jeux', icon: '🎮', target: 2, reward: 40, type: 'minigamesPlayed' },
+    { id: 'daily-daily', name: 'Offrande Assidue', desc: 'Réclame l\'offrande quotidienne', icon: '🎁', target: 1, reward: 20, type: 'dailyClaimed' },
+];
+
+const WEEKLY_QUESTS = [
+    { id: 'weekly-packs', name: 'Grand Ritual', desc: 'Ouvre 20 packs cette semaine', icon: '📜', target: 20, reward: 300, type: 'packsOpened' },
+    { id: 'weekly-fusion', name: 'Alchimiste', desc: 'Fusionne 3 cartes cette semaine', icon: '⚗️', target: 3, reward: 200, type: 'fusionsDone' },
+    { id: 'weekly-minigames', name: 'Maître des Matsuri', desc: 'Gagne 400◈ aux mini-jeux cette semaine', icon: '🏆', target: 400, reward: 250, type: 'minigameEarnings' },
+];
+
+// ===== ACHIEVEMENTS =====
+const ACHIEVEMENTS = [
+    { id: 'first-pack', name: 'Première Invocation', desc: 'Ouvre ton premier pack', icon: '🎴', check: (s) => s.totalPacksOpened >= 1 },
+    { id: 'packs-10', name: 'Novice des Esprits', desc: 'Ouvre 10 packs', icon: '📦', check: (s) => s.totalPacksOpened >= 10 },
+    { id: 'packs-50', name: 'Invoqueur Confirmé', desc: 'Ouvre 50 packs', icon: '📜', check: (s) => s.totalPacksOpened >= 50 },
+    { id: 'packs-100', name: 'Maître du Sanctuaire', desc: 'Ouvre 100 packs', icon: '🏆', check: (s) => s.totalPacksOpened >= 100 },
+    { id: 'first-legendary', name: 'Élu des Dieux', desc: 'Obtiens un Légendaire', icon: '👑', check: (s) => s.stats?.legendaryPulled >= 1 },
+    { id: 'first-mythic', name: 'Au-delà du Voile', desc: 'Obtiens un Mythique', icon: '🌌', check: (s) => s.stats?.mythicPulled >= 1 },
+    { id: 'streak-7', name: 'Semaine Parfaite', desc: 'Série de 7 jours', icon: '🔥', check: (s) => s.streak >= 7 },
+    { id: 'streak-30', name: 'Mois Dévoué', desc: 'Série de 30 jours', icon: '💯', check: (s) => s.streak >= 30 },
+    { id: 'collect-16', name: 'Collectionneur', desc: 'Possède 16 esprits différents', icon: '📖', check: (s) => Object.keys(s.collection).length >= 16 },
+    { id: 'collect-32', name: 'Grand Collectionneur', desc: 'Possède 32 esprits différents', icon: '📚', check: (s) => Object.keys(s.collection).length >= 32 },
+    { id: 'collect-all', name: 'Kami Suprême', desc: 'Complète la collection', icon: '🎊', check: (s) => Object.keys(s.collection).length >= CARDS.length },
+    { id: 'set-shichifukujin', name: 'Béni des Sept', desc: 'Complète le set Shichifukujin', icon: '🍀', check: (s) => s.completedSets?.includes('shichifukujin') },
+    { id: 'fuse-first', name: 'Premier Alchimiste', desc: 'Fusionne ta première carte', icon: '⚗️', check: (s) => s.stats?.fusionsDone >= 1 },
+    { id: 'craft-first', name: 'Forgeron d\'Âmes', desc: 'Forge ta première carte', icon: '🔨', check: (s) => s.stats?.cardsCrafted >= 1 },
+    { id: 'minigame-master', name: 'Champion des Matsuri', desc: 'Gagne 1000◈ aux mini-jeux', icon: '🎮', check: (s) => s.stats?.minigameEarnings >= 1000 },
+];
+
+// ===== MILESTONES =====
+const MILESTONES = [
+    { id: 'first-steps', name: 'Premiers Pas', desc: 'Invoquer 5 esprits différents', check: (s) => Object.keys(s.collection).length >= 5, reward: 100, icon: '👣' },
+    { id: 'common-set', name: 'Esprits Familiers', desc: 'Collectionner tous les Communs', check: (s) => CARDS.filter(c => c.rarity === 'common').every(c => (s.collection[c.id] || 0) > 0), reward: 150, icon: '📿' },
+    { id: 'uncommon-set', name: 'Cercle Élargi', desc: 'Collectionner tous les Inhabituels', check: (s) => CARDS.filter(c => c.rarity === 'uncommon').every(c => (s.collection[c.id] || 0) > 0), reward: 200, icon: '⛓️' },
+    { id: 'tsukumogami-set', name: 'Objets Éveillés', desc: 'Collectionner tous les Tsukumogami', check: (s) => CARDS.filter(c => c.type === 'tsukumogami').every(c => (s.collection[c.id] || 0) > 0), reward: 300, icon: '🏮' },
+    { id: 'yurei-set', name: 'Au-delà du Voile', desc: 'Collectionner tous les Yūrei', check: (s) => CARDS.filter(c => c.type === 'yurei').every(c => (s.collection[c.id] || 0) > 0), reward: 400, icon: '👻' },
+    { id: 'kami-half', name: 'Voie des Kami', desc: 'Invoquer 10 kami différents', check: (s) => CARDS.filter(c => c.type === 'kami' && (s.collection[c.id] || 0) > 0).length >= 10, reward: 250, icon: '⛩️' },
+    { id: 'rare-set', name: 'Cercle Supérieur', desc: 'Collectionner tous les Rares', check: (s) => CARDS.filter(c => c.rarity === 'rare').every(c => (s.collection[c.id] || 0) > 0), reward: 350, icon: '💠' },
+    { id: 'first-legendary', name: 'Élu des Dieux', desc: 'Invoquer un Légendaire', check: (s) => CARDS.some(c => c.rarity === 'legendary' && (s.collection[c.id] || 0) > 0), reward: 250, icon: '👑' },
+    { id: 'epic-set', name: 'Panthéon Majeur', desc: 'Collectionner tous les Épiques', check: (s) => CARDS.filter(c => c.rarity === 'epic').every(c => (s.collection[c.id] || 0) > 0), reward: 500, icon: '🔱' },
+    { id: 'half-collection', name: 'Grand Collectionneur', desc: 'Invoquer 24 esprits différents', check: (s) => Object.keys(s.collection).length >= 24, reward: 600, icon: '📖' },
+    { id: 'first-mythic', name: 'Au-delà du Mythique', desc: 'Invoquer un Mythique', check: (s) => CARDS.some(c => c.rarity === 'mythic' && (s.collection[c.id] || 0) > 0), reward: 1000, icon: '🌌' },
+    { id: 'legendary-set', name: 'Panthéon Suprême', desc: 'Collectionner tous les Légendaires', check: (s) => CARDS.filter(c => c.rarity === 'legendary').every(c => (s.collection[c.id] || 0) > 0), reward: 800, icon: '🏆' },
+    { id: 'completionist', name: 'Kami Suprême', desc: 'Compléter toute la collection', check: (s) => CARDS.every(c => (s.collection[c.id] || 0) > 0), reward: 5000, icon: '🎊' },
+];
