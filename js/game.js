@@ -1210,16 +1210,23 @@ const Game = (() => {
         const count = ownedCount(card.id);
         const hasHolo = ['rare', 'epic', 'legendary', 'mythic'].includes(card.rarity);
         const setInfo = card.set ? SETS.find(s => s.id === card.set) : null;
+        const imageInfo = typeof CARD_IMAGES !== 'undefined' ? CARD_IMAGES[card.id] : null;
+        const hasImage = imageInfo && imageInfo.url && !locked;
 
         const el = document.createElement('div');
-        el.className = `card rarity-${card.rarity}${locked ? ' locked' : ''}${isNew ? ' is-new' : ''}`;
+        el.className = `card rarity-${card.rarity}${locked ? ' locked' : ''}${isNew ? ' is-new' : ''}${hasImage ? ' has-image' : ''}`;
+
+        const artContent = hasImage
+            ? `<img src="${imageInfo.url}" alt="${card.name}" class="card-art-img" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+               <span class="card-art-emoji-fallback" style="display:none;">${card.emoji}</span>`
+            : card.emoji;
 
         el.innerHTML = `
             <div class="card-inner">
                 <div class="card-art">
                     <span class="card-type-badge ${card.type}">${type.kanji}</span>
                     <span class="card-rarity-gem"></span>
-                    ${locked ? '' : card.emoji}
+                    ${locked ? '' : artContent}
                 </div>
                 <div class="card-info">
                     <div class="card-name">${locked ? '???' : card.name}</div>
@@ -1255,6 +1262,7 @@ const Game = (() => {
         const type = CARD_TYPE[card.type.toUpperCase()];
         const count = ownedCount(card.id);
         const setInfo = card.set ? SETS.find(s => s.id === card.set) : null;
+        const imageInfo = typeof CARD_IMAGES !== 'undefined' ? CARD_IMAGES[card.id] : null;
 
         cardContainer.innerHTML = '';
         cardContainer.appendChild(createCardElement(card, { showCount: false }));
@@ -1267,6 +1275,14 @@ const Game = (() => {
             <p class="modal-lore">${card.lore}</p>
             ${setInfo ? `<div class="modal-set">${setInfo.icon} Membre du set ${setInfo.name} (${setInfo.nameJp})</div>` : ''}
             <div class="modal-count">Possédés : ×${count}</div>
+            ${imageInfo ? `
+                <div class="modal-image-credit">
+                    <div class="modal-credit-label">🖼️ Illustration</div>
+                    <div class="modal-credit-text">${imageInfo.credit}</div>
+                    <div class="modal-credit-artist">${imageInfo.artist}</div>
+                    <div class="modal-credit-license">${imageInfo.license} — via Wikimedia Commons</div>
+                </div>
+            ` : ''}
         `;
         modal.classList.remove('hidden');
     }
@@ -2206,6 +2222,24 @@ const Game = (() => {
                     }).join('')}
                 </div>
             </div>
+
+            ${typeof IMAGE_CREDITS !== 'undefined' ? `
+            <div class="stats-section" style="grid-column:1/-1;">
+                <h3>🖼️ ${IMAGE_CREDITS.title}</h3>
+                <p style="color:var(--text-secondary);font-size:13px;line-height:1.6;margin-bottom:16px;">${IMAGE_CREDITS.description}</p>
+                <div class="credits-sources">
+                    ${IMAGE_CREDITS.sources.map(s => `
+                        <a href="${s.url}" target="_blank" rel="noopener" class="credit-source-link">
+                            <strong>${s.name}</strong>
+                            <span>${s.note}</span>
+                        </a>
+                    `).join('')}
+                </div>
+                <p style="color:var(--text-dim);font-size:11px;margin-top:12px;text-align:center;">
+                    Toutes les illustrations sont dans le domaine public. Les crédits détaillés apparaissent dans chaque fiche de carte.
+                </p>
+            </div>
+            ` : ''}
         `;
     }
 
