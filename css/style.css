@@ -1504,11 +1504,11 @@ body::before {
 }
 
 /* ========== MODALS ========== */
-#card-modal, #odds-modal {
+#card-modal, #odds-modal, #help-modal, #save-modal {
     position: fixed; inset: 0; z-index: 200;
     display: flex; align-items: center; justify-content: center;
 }
-#card-modal.hidden, #odds-modal.hidden { display: none; }
+#card-modal.hidden, #odds-modal.hidden, #help-modal.hidden, #save-modal.hidden { display: none; }
 .modal-backdrop {
     position: absolute; inset: 0; background: rgba(5,5,10,0.9); backdrop-filter: blur(8px);
 }
