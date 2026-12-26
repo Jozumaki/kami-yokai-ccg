@@ -545,8 +545,9 @@ const Game = (() => {
                 if (roll <= 0) { rarityId = pool[i]; break; }
             }
             rarityId = rarityId || pool[0];
-        } else if (rarityBoost && Math.random() < 0.3 * (pack.boostFactor || 1)) {
-            // Seasonal boost: chance to roll the boosted rarity directly
+        } else if (rarityBoost && Math.random() < Math.min(0.15, 0.04 * (pack.boostFactor || 1))) {
+            // Seasonal boost: small flat chance to roll the boosted rarity directly
+            // Capped at 15% to keep game balance (was 0.3 * factor = up to 90%, way too high)
             rarityId = rarityBoost;
         } else {
             rarityId = rollRarity();
@@ -557,13 +558,13 @@ const Game = (() => {
             let pool = cardsByRarity(rarityId);
             if (pack.boostedCards && pack.boostedCards.length > 0) {
                 const boosted = pool.filter(c => pack.boostedCards.includes(c.id));
-                if (boosted.length > 0 && Math.random() < 0.5 * (pack.boostFactor || 1)) {
+                if (boosted.length > 0 && Math.random() < Math.min(0.25, 0.08 * (pack.boostFactor || 1))) {
                     return boosted[Math.floor(Math.random() * boosted.length)];
                 }
             }
             if (pack.boostedType) {
                 const boosted = pool.filter(c => c.type === pack.boostedType);
-                if (boosted.length > 0 && Math.random() < 0.4 * (pack.boostFactor || 1)) {
+                if (boosted.length > 0 && Math.random() < Math.min(0.20, 0.06 * (pack.boostFactor || 1))) {
                     return boosted[Math.floor(Math.random() * boosted.length)];
                 }
             }
