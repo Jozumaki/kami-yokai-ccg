@@ -10,11 +10,11 @@ const Game = (() => {
     // ---- State ----
     let state = {
         currency: STARTING_CURRENCY,
-        dust: 0,                  // spiritual dust for crafting
         collection: {},
         lastDaily: null,
         streak: 0,
         pityCounter: 0,
+        mythicPityCounter: 0,  // packs since last mythic (pity at 30)
         totalPacksOpened: 0,
         claimedMilestones: [],
         seenCards: [],
@@ -31,8 +31,6 @@ const Game = (() => {
             mythicPulled: 0,
             epicPulled: 0,
             fusionsDone: 0,
-            cardsCrafted: 0,
-            cardsDisenchanted: 0,
             minigamesPlayed: 0,
             minigameEarnings: 0,
             totalEarned: 0,
@@ -44,6 +42,32 @@ const Game = (() => {
             quickOpen: false,
         },
         claimedAchievements: [],
+        viewedCards: [],       // cards whose detail modal has been opened
+        loginDays: [],         // 'YYYY-MM-DD' strings for login calendar
+        // New systems: Foil, Levels, Weekly Challenges, Codex
+        foilCollection: {},    // { cardId: count } — holographic variants
+        xp: 0,                 // collector XP
+        level: 1,              // collector level (1-50)
+        claimedLevelRewards: [], // levels whose reward has been claimed
+        weeklyChallenge: {     // current weekly themed challenge progress
+            weekId: null,      // identifier for the current week
+            progress: 0,       // progress towards the challenge goal
+            claimed: false,    // whether reward has been claimed
+        },
+        codexRead: [],         // card IDs whose codex entry has been read
+        // Battle Pass & Limited Events
+        battlePass: {          // seasonal battle pass progress
+            seasonId: null,    // current season identifier
+            xp: 0,             // BP XP for current season
+            claimedTiers: [],  // tiers whose rewards have been claimed
+        },
+        eventData: {           // limited-time event progress
+            eventId: null,     // current active event ID
+            xp: 0,             // event-specific XP
+            claimedRewards: [], // reward IDs claimed for this event
+        },
+        titles: [],            // unlocked titles
+        frames: [],            // unlocked card frames
         questProgress: {          // today's progress counters
             date: null,
             packsOpened: 0,
@@ -60,105 +84,279 @@ const Game = (() => {
         },
     };
 
-    const STAMINA_MAX = 2;
-    const STAMINA_REGEN_MS = 12 * 60 * 60 * 1000; // 12 hours
+    // Safe access to BALANCE_CONFIG with fallbacks (in case of script load issues)
+    const BALANCE = (typeof BALANCE_CONFIG !== 'undefined') ? BALANCE_CONFIG : {
+        staminaMax: 1,
+        staminaRegenMs: 24 * 60 * 60 * 1000,
+        minigameDailyCap: 40,
+        bpCurrencyMult: 0.6,
+        bpPackChance: 0.5,
+        bpFoilChance: 0.6,
+        eventCurrencyMult: 0.6,
+        bonusCurrencyMult: 0.6,
+        levelRewardMult: 0.6,
+        milestoneRewardMult: 0.6,
+    };
+
+    const STAMINA_MAX = BALANCE.staminaMax;
+    const STAMINA_REGEN_MS = BALANCE.staminaRegenMs;
     let staminaTimerInterval = null;
 
     let currentView = 'shop';
     let collectionFilter = 'all';
-    let collectionSubTab = 'cards';   // 'cards' | 'sets'
-    let atelierSubTab = 'fusion';      // 'fusion' | 'forge'
+    let collectionSubTab = 'cards';   // 'cards' | 'sets' | 'codex'
     let altarCardId = null;
     let isOpening = false;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let currentSekki = null;
 
     const RARITY_ORDER = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'];
 
-    // ---- Persistence ----
+    // ---- Persistence (powered by SaveSystem) ----
     function save() {
-        localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+        if (typeof SaveSystem !== 'undefined') {
+            SaveSystem.save(state);
+        } else {
+            localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+        }
     }
 
     function load() {
-        try {
-            const data = localStorage.getItem(SAVE_KEY);
-            if (data) {
-                const parsed = JSON.parse(data);
-                state = { ...state, ...parsed };
-                // Ensure nested objects exist
-                state.quests = state.quests || { daily: {}, weekly: {} };
-                state.stats = { ...state.stats, ...parsed.stats };
-                state.settings = { quickOpen: false, ...parsed.settings };
-                state.questProgress = state.questProgress || { date: null, packsOpened: 0, minigamesPlayed: 0, dailyClaimed: 0, fusionsDone: 0, minigameEarnings: 0 };
-                state.weeklyProgress = state.weeklyProgress || { weekStart: null, packsOpened: 0, fusionsDone: 0, minigameEarnings: 0 };
-                state.claimedAchievements = state.claimedAchievements || [];
-                if (!state.stats.firstPlayed) state.stats.firstPlayed = Date.now();
-            } else {
+        // Use SaveSystem if available, otherwise fallback to legacy
+        if (typeof SaveSystem !== 'undefined') {
+            const result = SaveSystem.load();
+            if (result.error) {
+                console.warn('Save load error:', result.error);
                 state.stats.firstPlayed = Date.now();
+                return;
             }
-        } catch (e) {
-            console.warn('Save load failed:', e);
+            if (result.isNew) {
+                state.stats.firstPlayed = Date.now();
+            } else if (result.state) {
+                state = { ...state, ...result.state };
+                if (result.recovered) {
+                    setTimeout(() => toast('♻️ Sauvegarde récupérée depuis un backup', 'gold'), 1000);
+                }
+            }
+        } else {
+            // Legacy load
+            try {
+                const data = localStorage.getItem(SAVE_KEY);
+                if (data) {
+                    const parsed = JSON.parse(data);
+                    state = { ...state, ...parsed };
+                }
+            } catch (e) {
+                console.warn('Save load failed:', e);
+            }
+        }
+
+        // Ensure nested objects exist (works for both paths)
+        state.quests = state.quests || { daily: {}, weekly: {} };
+        state.stats = { ...state.stats };
+        state.settings = { quickOpen: false, ...state.settings };
+        state.questProgress = state.questProgress || { date: null, packsOpened: 0, minigamesPlayed: 0, dailyClaimed: 0, fusionsDone: 0, minigameEarnings: 0 };
+        state.weeklyProgress = state.weeklyProgress || { weekStart: null, packsOpened: 0, fusionsDone: 0, minigameEarnings: 0 };
+        state.claimedAchievements = state.claimedAchievements || [];
+        state.viewedCards = state.viewedCards || [];
+        state.loginDays = state.loginDays || [];
+        state.foilCollection = state.foilCollection || {};
+        state.xp = state.xp || 0;
+        state.level = state.level || 1;
+        state.claimedLevelRewards = state.claimedLevelRewards || [];
+        state.weeklyChallenge = state.weeklyChallenge || { weekId: null, progress: 0, claimed: false };
+        state.codexRead = state.codexRead || [];
+        state.battlePass = state.battlePass || { seasonId: null, xp: 0, claimedTiers: [] };
+        state.eventData = state.eventData || { eventId: null, xp: 0, claimedRewards: [] };
+        state.titles = state.titles || [];
+        state.frames = state.frames || [];
+        state.mythicPityCounter = state.mythicPityCounter || 0;
+        delete state.dust;
+        if (!state.stats.firstPlayed) state.stats.firstPlayed = Date.now();
+
+        // Track today's login
+        const today = new Date().toISOString().slice(0, 10);
+        if (!state.loginDays.includes(today)) {
+            state.loginDays.push(today);
+            if (state.loginDays.length > 365) state.loginDays = state.loginDays.slice(-365);
         }
     }
 
     function reset() {
-        if (confirm('Réinitialiser toute ta collection ? Cette action est irréversible.')) {
-            localStorage.removeItem(SAVE_KEY);
-            localStorage.removeItem('kami_yokai_minigames_v1');
-            state = {
-                currency: STARTING_CURRENCY, dust: 0, collection: {}, lastDaily: null,
-                streak: 0, pityCounter: 0, totalPacksOpened: 0,
-                claimedMilestones: [], seenCards: [], completedSets: [],
-                freePackStamina: STAMINA_MAX, lastStaminaRegen: null,
-                quests: { daily: {}, weekly: {} },
-                stats: { legendaryPulled: 0, mythicPulled: 0, epicPulled: 0, fusionsDone: 0, cardsCrafted: 0, cardsDisenchanted: 0, minigamesPlayed: 0, minigameEarnings: 0, totalEarned: 0, totalSpent: 0, playTimeSeconds: 0, firstPlayed: Date.now() },
-                settings: { quickOpen: false },
-                claimedAchievements: [],
-                questProgress: { date: null, packsOpened: 0, minigamesPlayed: 0, dailyClaimed: 0, fusionsDone: 0, minigameEarnings: 0 },
-                weeklyProgress: { weekStart: null, packsOpened: 0, fusionsDone: 0, minigameEarnings: 0 },
-            };
-            save();
-            renderAll();
-            toast('Collection réinitialisée', 'red');
+        showResetModal();
+    }
+
+    function showResetModal() {
+        let modal = document.getElementById('reset-modal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'reset-modal';
+            modal.className = 'hidden';
+            modal.innerHTML = `
+                <div class="modal-backdrop"></div>
+                <div class="modal-content" style="flex-direction:column;max-width:400px;text-align:center;">
+                    <div style="font-size:48px;margin-bottom:16px;">⚠️</div>
+                    <h3 style="font-family:var(--font-jp);color:var(--accent-red);margin-bottom:12px;">Réinitialiser la collection ?</h3>
+                    <p style="color:var(--text-secondary);font-size:14px;line-height:1.6;margin-bottom:24px;">
+                        Toute ta collection, tes orbes et tes statistiques seront <strong style="color:var(--accent-red)">définitivement effacés</strong>.<br><br>
+                        Cette action est <strong>irréversible</strong>.
+                    </p>
+                    <div style="display:flex;gap:12px;justify-content:center;">
+                        <button class="btn-secondary" id="reset-cancel">Annuler</button>
+                        <button class="btn-primary" id="reset-confirm" style="background:var(--accent-red);border-color:var(--accent-red);">Tout effacer</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+            modal.querySelector('.modal-backdrop').addEventListener('click', () => modal.classList.add('hidden'));
+            modal.querySelector('#reset-cancel').addEventListener('click', () => {
+                AudioEngine.click();
+                modal.classList.add('hidden');
+            });
+            modal.querySelector('#reset-confirm').addEventListener('click', () => {
+                AudioEngine.error();
+                doReset();
+                modal.classList.add('hidden');
+            });
         }
+        modal.classList.remove('hidden');
+    }
+
+    function doReset() {
+        localStorage.removeItem(SAVE_KEY);
+        localStorage.removeItem(SAVE_KEY + '_tmp');
+        localStorage.removeItem('kami_yokai_minigames_v1');
+        localStorage.removeItem('kami_yokai_welcomed');
+        localStorage.removeItem('kami_yokai_post_first_pack');
+        // Clear SaveSystem backups
+        localStorage.removeItem('kami_yokai_backup_recent');
+        localStorage.removeItem('kami_yokai_backup_hourly');
+        localStorage.removeItem('kami_yokai_backup_daily');
+        // Clear legacy backups
+        localStorage.removeItem('kami_yokai_backup_v1');
+        state = {
+            currency: STARTING_CURRENCY, collection: {}, lastDaily: null,
+            streak: 0, pityCounter: 0, mythicPityCounter: 0, totalPacksOpened: 0,
+            claimedMilestones: [], seenCards: [], completedSets: [],
+            freePackStamina: STAMINA_MAX, lastStaminaRegen: null,
+            quests: { daily: {}, weekly: {} },
+            stats: { legendaryPulled: 0, mythicPulled: 0, epicPulled: 0, fusionsDone: 0, minigamesPlayed: 0, minigameEarnings: 0, totalEarned: 0, totalSpent: 0, playTimeSeconds: 0, firstPlayed: Date.now() },
+            settings: { quickOpen: false },
+            claimedAchievements: [],
+            viewedCards: [],
+            loginDays: [new Date().toISOString().slice(0, 10)],
+            foilCollection: {},
+            xp: 0,
+            level: 1,
+            claimedLevelRewards: [],
+            weeklyChallenge: { weekId: null, progress: 0, claimed: false },
+            codexRead: [],
+            battlePass: { seasonId: null, xp: 0, claimedTiers: [] },
+            eventData: { eventId: null, xp: 0, claimedRewards: [] },
+            titles: [],
+            frames: [],
+            questProgress: { date: null, packsOpened: 0, minigamesPlayed: 0, dailyClaimed: 0, fusionsDone: 0, minigameEarnings: 0 },
+            weeklyProgress: { weekStart: null, packsOpened: 0, fusionsDone: 0, minigameEarnings: 0 },
+        };
+        save();
+        renderAll();
+        toast('Collection réinitialisée', 'red');
+    }
+
+    // ---- Generic Confirm Modal (replaces native confirm()) ----
+    function showConfirmModal(message, onConfirm, confirmLabel = 'Confirmer', danger = false) {
+        let modal = document.getElementById('confirm-modal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'confirm-modal';
+            modal.className = 'hidden';
+            modal.innerHTML = `
+                <div class="modal-backdrop"></div>
+                <div class="modal-content" style="flex-direction:column;max-width:380px;text-align:center;">
+                    <div id="confirm-message" style="color:var(--text-secondary);font-size:14px;line-height:1.6;margin-bottom:24px;"></div>
+                    <div style="display:flex;gap:12px;justify-content:center;">
+                        <button class="btn-secondary" id="confirm-cancel">Annuler</button>
+                        <button class="btn-primary" id="confirm-ok"></button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+            modal.querySelector('.modal-backdrop').addEventListener('click', () => modal.classList.add('hidden'));
+            modal.querySelector('#confirm-cancel').addEventListener('click', () => {
+                AudioEngine.click();
+                modal.classList.add('hidden');
+            });
+        }
+        modal.querySelector('#confirm-message').innerHTML = message;
+        const okBtn = modal.querySelector('#confirm-ok');
+        okBtn.textContent = confirmLabel;
+        okBtn.style.background = danger ? 'var(--accent-red)' : '';
+        okBtn.style.borderColor = danger ? 'var(--accent-red)' : '';
+        okBtn.onclick = () => {
+            AudioEngine.click();
+            modal.classList.add('hidden');
+            onConfirm();
+        };
+        modal.classList.remove('hidden');
     }
 
     // ---- Export / Import Save ----
     function exportSave() {
-        const data = JSON.stringify(state);
-        const encoded = btoa(unescape(encodeURIComponent(data)));
-        const code = `KYK-${encoded}`;
+        let code;
+        if (typeof SaveSystem !== 'undefined') {
+            code = SaveSystem.exportSave(state);
+        } else {
+            const data = JSON.stringify(state);
+            const encoded = btoa(unescape(encodeURIComponent(data)));
+            code = `KYK-${encoded}`;
+        }
         // Copy to clipboard
         navigator.clipboard?.writeText(code).then(() => {
             toast('Code de sauvegarde copié !', 'gold');
         }).catch(() => {
-            // Fallback: show in prompt
             prompt('Copie ce code de sauvegarde :', code);
         });
-        // Also show in a modal
         showSaveCodeModal(code);
     }
 
     function importSave(code) {
-        try {
-            if (!code.startsWith('KYK-')) throw new Error('Format invalide');
-            const encoded = code.slice(4);
-            const data = decodeURIComponent(escape(atob(encoded)));
-            const parsed = JSON.parse(data);
-            if (!parsed.collection || typeof parsed.currency !== 'number') {
-                throw new Error('Sauvegarde corrompue');
+        let result;
+        if (typeof SaveSystem !== 'undefined') {
+            result = SaveSystem.importSave(code);
+        } else {
+            // Legacy import
+            try {
+                if (!code.startsWith('KYK-')) throw new Error('Format invalide');
+                const encoded = code.slice(4);
+                const data = decodeURIComponent(escape(atob(encoded)));
+                const parsed = JSON.parse(data);
+                if (!parsed.collection || typeof parsed.currency !== 'number') {
+                    throw new Error('Sauvegarde corrompue');
+                }
+                result = { state: parsed };
+            } catch (e) {
+                result = { error: e.message };
             }
-            if (confirm('Importer cette sauvegarde ? Ta collection actuelle sera remplacée.')) {
-                state = { ...state, ...parsed };
+        }
+
+        if (result.error) {
+            AudioEngine.error();
+            toast('Code invalide: ' + result.error, 'red');
+            return;
+        }
+
+        showConfirmModal(
+            'Importer cette sauvegarde ?<br>Ta collection actuelle sera <strong>remplacée</strong>.',
+            () => {
+                state = { ...state, ...result.state };
                 save();
                 renderAll();
                 toast('Sauvegarde importée avec succès !', 'gold');
                 AudioEngine.milestone();
-            }
-        } catch (e) {
-            AudioEngine.error();
-            toast('Code de sauvegarde invalide', 'red');
-        }
+            },
+            'Importer',
+            true
+        );
     }
 
     function showSaveCodeModal(code) {
@@ -209,7 +407,7 @@ const Game = (() => {
         });
     }
 
-    // ---- Free Pack Stamina (regenerates 1 per 12h, max 2) ----
+    // ---- Free Pack Stamina (regenerates 1 per 24h, max 1) ----
     function regenStamina() {
         const now = Date.now();
         if (!state.lastStaminaRegen) {
@@ -308,6 +506,339 @@ const Game = (() => {
         return { owned, total: set.cardIds.length, complete: owned === set.cardIds.length };
     }
 
+    // ===== FOIL SYSTEM (A) =====
+    function rollFoil() {
+        return Math.random() < FOIL_CHANCE;
+    }
+
+    function ownedFoilCount(cardId) {
+        return state.foilCollection[cardId] || 0;
+    }
+
+    function addFoilCard(cardId) {
+        state.foilCollection[cardId] = ownedFoilCount(cardId) + 1;
+    }
+
+    function totalFoilCards() {
+        return Object.values(state.foilCollection).reduce((a, b) => a + b, 0);
+    }
+
+    function uniqueFoilCards() {
+        return Object.keys(state.foilCollection).length;
+    }
+
+    // ===== COLLECTOR LEVELS (B) =====
+    function addXP(amount, reason = '') {
+        if (amount <= 0) return;
+        const oldLevel = state.level;
+        state.xp += amount;
+
+        // Check for level ups
+        while (state.level < LEVEL_MAX && state.xp >= getTotalXPForLevel(state.level + 1)) {
+            state.level++;
+        }
+
+        if (state.level > oldLevel) {
+            AudioEngine.milestone();
+            toast(`🎖️ Niveau ${state.level} atteint !`, 'gold');
+            // Check if this level has a reward
+            const reward = getLevelReward(state.level);
+            if (reward) {
+                setTimeout(() => {
+                    toast(`Récompense de niveau : ${reward.label}`, 'gold');
+                }, 500);
+            }
+        }
+        save();
+    }
+
+    function getXPProgress() {
+        const currentLevelXP = getTotalXPForLevel(state.level);
+        const nextLevelXP = getTotalXPForLevel(state.level + 1);
+        const xpInLevel = state.xp - currentLevelXP;
+        const xpNeeded = nextLevelXP - currentLevelXP;
+        return {
+            current: xpInLevel,
+            needed: xpNeeded,
+            percent: Math.min(100, (xpInLevel / xpNeeded) * 100),
+            level: state.level,
+            totalXP: state.xp,
+        };
+    }
+
+    function claimLevelReward(level) {
+        if (state.claimedLevelRewards.includes(level)) return false;
+        const reward = getLevelReward(level);
+        if (!reward) return false;
+        if (state.level < level) return false;
+
+        state.claimedLevelRewards.push(level);
+        if (reward.type === 'currency') {
+            const amount = Math.floor(reward.value * BALANCE.levelRewardMult);
+            state.currency += amount;
+            state.stats.totalEarned += amount;
+        }
+        save();
+        AudioEngine.purchase();
+        toast(`🎁 Récompense niveau ${level} : ${reward.label}`, 'gold');
+        renderAll();
+        return true;
+    }
+
+    // ===== WEEKLY CHALLENGES (C) =====
+    function getCurrentWeekId() {
+        const now = new Date();
+        const start = new Date(now.getFullYear(), 0, 1);
+        const days = Math.floor((now - start) / (24 * 60 * 60 * 1000));
+        const weekNum = Math.ceil((days + start.getDay() + 1) / 7);
+        return `${now.getFullYear()}-W${weekNum}`;
+    }
+
+    function checkWeeklyChallenge() {
+        const weekId = getCurrentWeekId();
+        if (state.weeklyChallenge.weekId !== weekId) {
+            state.weeklyChallenge = { weekId, progress: 0, claimed: false };
+            save();
+        }
+        return getWeeklyTheme();
+    }
+
+    function getWeeklyChallengeProgress() {
+        const theme = checkWeeklyChallenge();
+        const challenge = theme.challenge;
+        let progress = 0;
+
+        if (challenge.type === 'uniqueType') {
+            progress = CARDS.filter(c => c.type === challenge.target && ownedCount(c.id) > 0).length;
+        } else if (challenge.type === 'packsOpened') {
+            progress = state.weeklyProgress?.packsOpened || 0;
+        }
+
+        return {
+            theme,
+            progress: Math.min(progress, challenge.count),
+            target: challenge.count,
+            complete: progress >= challenge.count,
+            claimed: state.weeklyChallenge.claimed,
+            percent: Math.min(100, (progress / challenge.count) * 100),
+        };
+    }
+
+    function claimWeeklyChallenge() {
+        const prog = getWeeklyChallengeProgress();
+        if (!prog.complete || prog.claimed) return false;
+
+        state.weeklyChallenge.claimed = true;
+        state.currency += prog.theme.challenge.reward;
+        state.stats.totalEarned += prog.theme.challenge.reward;
+        addXP(prog.theme.challenge.xp, 'weeklyChallenge');
+        addBattlePassXP(BATTLE_PASS_XP_SOURCES.weeklyChallenge);
+        addEventXP(50);
+        save();
+        AudioEngine.milestone();
+        toast(`🏆 Défi hebdo complété ! +${prog.theme.challenge.reward}◈`, 'gold');
+        renderAll();
+        return true;
+    }
+
+    // ===== CODEX (D) =====
+    function markCodexRead(cardId) {
+        if (!state.codexRead.includes(cardId)) {
+            state.codexRead.push(cardId);
+            save();
+        }
+    }
+
+    function getCodexProgress() {
+        return {
+            read: state.codexRead.length,
+            total: CARDS.length,
+            percent: Math.round((state.codexRead.length / CARDS.length) * 100),
+        };
+    }
+
+    // ===== BATTLE PASS =====
+    function checkBattlePassSeason() {
+        const season = getCurrentBattlePassSeason();
+        if (state.battlePass.seasonId !== season.id) {
+            // New season — reset progress
+            state.battlePass = { seasonId: season.id, xp: 0, claimedTiers: [] };
+            save();
+        }
+        return season;
+    }
+
+    function addBattlePassXP(amount) {
+        if (amount <= 0) return;
+        checkBattlePassSeason();
+        state.battlePass.xp += amount;
+        save();
+    }
+
+    function getBattlePassProgress() {
+        const season = checkBattlePassSeason();
+        const xp = state.battlePass.xp;
+        const currentTier = Math.min(BATTLE_PASS_MAX_TIER, Math.floor(xp / 100));
+        const xpInTier = xp % 100;
+        return {
+            season,
+            xp,
+            currentTier,
+            xpInTier,
+            xpForNext: 100,
+            percent: xpInTier,
+            maxTier: BATTLE_PASS_MAX_TIER,
+        };
+    }
+
+    function claimBattlePassReward(tier) {
+        const prog = getBattlePassProgress();
+        if (tier > prog.currentTier) return false;
+        if (state.battlePass.claimedTiers.includes(tier)) return false;
+
+        const reward = BATTLE_PASS_REWARDS.find(r => r.tier === tier);
+        if (!reward) return false;
+
+        state.battlePass.claimedTiers.push(tier);
+        applyReward(reward, BALANCE.bpCurrencyMult, BALANCE.bpPackChance, BALANCE.bpFoilChance);
+        addBattlePassXP(BATTLE_PASS_XP_SOURCES.eventClaim);
+        save();
+        AudioEngine.milestone();
+        toast(`🎁 Passe saison : ${reward.label}`, 'gold');
+        renderAll();
+        return true;
+    }
+
+    function claimAllBattlePassRewards() {
+        const prog = getBattlePassProgress();
+        let count = 0;
+        for (let t = 1; t <= prog.currentTier; t++) {
+            if (!state.battlePass.claimedTiers.includes(t)) {
+                const reward = BATTLE_PASS_REWARDS.find(r => r.tier === t);
+                if (reward) {
+                    state.battlePass.claimedTiers.push(t);
+                    applyReward(reward, BALANCE.bpCurrencyMult, BALANCE.bpPackChance, BALANCE.bpFoilChance);
+                    count++;
+                }
+            }
+        }
+        if (count > 0) {
+            save();
+            AudioEngine.milestone();
+            toast(`🎁 ${count} récompense${count > 1 ? 's' : ''} réclamée${count > 1 ? 's' : ''} !`, 'gold');
+            renderAll();
+        }
+        return count;
+    }
+
+    // ===== SHARED REWARD APPLICATION =====
+    function applyReward(reward, currencyMult = 1.0, packChance = 1.0, foilChance = 1.0) {
+        switch (reward.type) {
+            case 'currency': {
+                const amount = Math.floor(reward.value * currencyMult);
+                state.currency += amount;
+                state.stats.totalEarned += amount;
+                break;
+            }
+            case 'xp':
+                addXP(reward.value);
+                break;
+            case 'pack':
+                if (Math.random() < packChance) {
+                    const pack = PACKS.find(p => p.id === reward.value);
+                    if (pack) {
+                        setTimeout(() => showPackOpening({ ...pack, name: 'Cadeau — ' + pack.name, isFree: true }), 500);
+                    }
+                }
+                break;
+            case 'foil':
+                if (Math.random() < foilChance) {
+                    grantFoilCard(reward.value);
+                }
+                break;
+            case 'title':
+                if (!state.titles.includes(reward.value)) {
+                    state.titles.push(reward.value);
+                }
+                break;
+            case 'frame':
+                if (!state.frames.includes(reward.value)) {
+                    state.frames.push(reward.value);
+                }
+                break;
+        }
+    }
+
+    function grantFoilCard(value) {
+        let pool;
+        if (value === 'random-common') pool = cardsByRarity('common');
+        else if (value === 'random-uncommon') pool = cardsByRarity('uncommon');
+        else if (value === 'random-rare') pool = cardsByRarity('rare');
+        else if (value === 'random-epic') pool = cardsByRarity('epic');
+        else if (value === 'random-legendary') pool = cardsByRarity('legendary');
+        else pool = CARDS.filter(c => c.id === value);
+
+        if (pool.length > 0) {
+            const card = pool[Math.floor(Math.random() * pool.length)];
+            addFoilCard(card.id);
+            toast(`🌈 Foil obtenu : ${card.name} !`, 'gold');
+        }
+    }
+
+    // ===== LIMITED-TIME EVENTS =====
+    function checkActiveEvent() {
+        const event = getActiveEvent();
+        if (event) {
+            if (state.eventData.eventId !== event.id) {
+                // New event started — reset event progress
+                state.eventData = { eventId: event.id, xp: 0, claimedRewards: [] };
+                save();
+            }
+        } else if (state.eventData.eventId !== null) {
+            // Event ended
+            state.eventData = { eventId: null, xp: 0, claimedRewards: [] };
+            save();
+        }
+        return event;
+    }
+
+    function addEventXP(amount) {
+        const event = checkActiveEvent();
+        if (!event) return;
+        state.eventData.xp += amount;
+        save();
+    }
+
+    function getEventProgress() {
+        const event = checkActiveEvent();
+        if (!event) return null;
+        return {
+            event,
+            xp: state.eventData.xp,
+            claimedRewards: state.eventData.claimedRewards,
+            daysLeft: event.daysLeft,
+        };
+    }
+
+    function claimEventReward(rewardId) {
+        const prog = getEventProgress();
+        if (!prog) return false;
+        if (prog.claimedRewards.includes(rewardId)) return false;
+
+        const reward = prog.event.rewards.find(r => r.id === rewardId);
+        if (!reward) return false;
+        if (prog.xp < reward.xpRequired) return false;
+
+        state.eventData.claimedRewards.push(rewardId);
+        applyReward(reward, BALANCE.eventCurrencyMult, 1.0, 1.0);
+        addBattlePassXP(BATTLE_PASS_XP_SOURCES.eventClaim);
+        save();
+        AudioEngine.milestone();
+        toast(`🎁 Événement : ${reward.label}`, 'gold');
+        renderAll();
+        return true;
+    }
+
     // ---- Quest helpers ----
     function getWeekStart() {
         const now = new Date();
@@ -373,6 +904,9 @@ const Game = (() => {
 
         state.currency += quest.reward;
         state.stats.totalEarned += quest.reward;
+        addXP(XP_SOURCES.questComplete);
+        addBattlePassXP(BATTLE_PASS_XP_SOURCES.questComplete);
+        addEventXP(30);
         save();
         updateCurrencyDisplay();
         bumpCurrency();
@@ -385,59 +919,6 @@ const Game = (() => {
 
     function getTodayStr() {
         return new Date().toISOString().slice(0, 10);
-    }
-
-    // ---- Craft System ----
-    function disenchantCard(cardId, amount = 1) {
-        const owned = ownedCount(cardId);
-        if (owned <= amount) {
-            // Can't disenchant your last copy
-            if (owned <= 0) return 0;
-            amount = owned - 1; // Keep at least 1
-            if (amount <= 0) {
-                AudioEngine.error();
-                toast('Tu dois garder au moins 1 exemplaire', 'red');
-                return 0;
-            }
-        }
-        const card = getCard(cardId);
-        const value = DISENCHANT_VALUES[card.rarity] * amount;
-        state.collection[cardId] -= amount;
-        if (state.collection[cardId] <= 0) delete state.collection[cardId];
-        state.dust += value;
-        state.stats.cardsDisenchanted += amount;
-        save();
-        AudioEngine.click();
-        toast(`+${value} ✨ poussière spirituelle`, 'gold');
-        return value;
-    }
-
-    function craftCard(cardId) {
-        const card = getCard(cardId);
-        if (!card) return false;
-        const cost = CRAFT_COSTS[card.rarity];
-        if (state.dust < cost) {
-            AudioEngine.error();
-            toast(`Pas assez de poussière (${state.dust}/${cost} ✨)`, 'red');
-            return false;
-        }
-        if (ownedCount(cardId) > 0) {
-            AudioEngine.error();
-            toast('Tu possèdes déjà cette carte', 'red');
-            return false;
-        }
-        state.dust -= cost;
-        state.collection[cardId] = 1;
-        if (!state.seenCards.includes(cardId)) state.seenCards.push(cardId);
-        state.stats.cardsCrafted++;
-        save();
-        AudioEngine.fusion();
-        screenFlash('gold');
-        sparkleBurst(window.innerWidth / 2, window.innerHeight / 3, 20);
-        toast(`🔨 ${card.name} forgée !`, 'legendary');
-        checkSetCompletion();
-        checkAchievements();
-        return true;
     }
 
     // ---- Achievements ----
@@ -458,24 +939,28 @@ const Game = (() => {
     function checkBadges() {
         const today = getTodayStr();
 
-        // Shop badge: free pack ready OR daily claimable OR quest claimable
+        // Shop badge: free pack ready OR daily claimable
         const shopBadge = state.freePackStamina > 0
-            || state.lastDaily !== today
-            || [...DAILY_QUESTS, ...WEEKLY_QUESTS].some(q => getQuestProgress(q) >= q.target && !isQuestClaimed(q));
+            || state.lastDaily !== today;
         setBadge('shop', shopBadge);
 
-        // Collection badge: milestone claimable OR set almost complete
+        // Collection badge: milestone claimable OR set almost complete OR fusion available
         const collectionBadge = MILESTONES.some(m => !state.claimedMilestones.includes(m.id) && m.check(state))
             || SETS.some(s => {
                 const p = getSetProgress(s.id);
                 return !state.completedSets.includes(s.id) && p.owned === p.total - 1;
-            });
+            })
+            || CARDS.some(c => ownedCount(c.id) >= 5 && c.rarity !== 'mythic');
         setBadge('collection', collectionBadge);
 
-        // Atelier badge: fusion available OR craft affordable
-        const atelierBadge = CARDS.some(c => ownedCount(c.id) >= 5 && c.rarity !== 'mythic')
-            || CARDS.some(c => ownedCount(c.id) === 0 && state.dust >= CRAFT_COSTS[c.rarity]);
-        setBadge('atelier', atelierBadge);
+        // Progression badge: quest claimable OR BP reward claimable OR weekly challenge claimable OR event reward claimable
+        const questClaimable = [...DAILY_QUESTS, ...WEEKLY_QUESTS].some(q => getQuestProgress(q) >= q.target && !isQuestClaimed(q));
+        const bpClaimable = BATTLE_PASS_REWARDS.some(r => r.tier <= getBattlePassProgress().currentTier && !state.battlePass.claimedTiers.includes(r.tier));
+        const weeklyClaimable = getWeeklyChallengeProgress().complete && !getWeeklyChallengeProgress().claimed;
+        const eventProg = getEventProgress();
+        const activeEvent = getActiveEvent();
+        const eventClaimable = eventProg && activeEvent && activeEvent.rewards.some(r => eventProg.xp >= r.xpRequired && !eventProg.claimedRewards.includes(r.id));
+        setBadge('battlepass', questClaimable || bpClaimable || weeklyClaimable || eventClaimable);
     }
 
     function setBadge(view, show) {
@@ -528,10 +1013,24 @@ const Game = (() => {
     function rollCard(guaranteedMin = null, pack = null) {
         let rarityId;
 
-        // Seasonal rarity boost
+        // Combine pack boost + weekly theme boost + event boost
+        const weeklyTheme = getWeeklyTheme();
+        const activeEvent = getActiveEvent();
         let rarityBoost = null;
+        let typeBoost = null;
+        let boostFactor = 1;
+
         if (pack && pack.boostedRarity) {
             rarityBoost = pack.boostedRarity;
+            boostFactor = Math.max(boostFactor, pack.boostFactor || 1);
+        }
+        if (weeklyTheme.boostedRarity) {
+            rarityBoost = weeklyTheme.boostedRarity;
+            boostFactor = Math.max(boostFactor, weeklyTheme.boostFactor || 1);
+        }
+        if (activeEvent && activeEvent.bonuses && activeEvent.bonuses.boostedRarity) {
+            rarityBoost = activeEvent.bonuses.boostedRarity;
+            boostFactor = Math.max(boostFactor, activeEvent.bonuses.boostFactor || 1);
         }
 
         if (guaranteedMin) {
@@ -545,25 +1044,33 @@ const Game = (() => {
                 if (roll <= 0) { rarityId = pool[i]; break; }
             }
             rarityId = rarityId || pool[0];
-        } else if (rarityBoost && Math.random() < 0.3 * (pack.boostFactor || 1)) {
-            // Seasonal boost: chance to roll the boosted rarity directly
+        } else if (rarityBoost && Math.random() < Math.min(0.15, 0.04 * boostFactor)) {
             rarityId = rarityBoost;
         } else {
             rarityId = rollRarity();
         }
 
-        // Seasonal card/type boost: re-roll within pool with weighted preference
-        if (pack && (pack.boostedType || pack.boostedCards)) {
+        // Card/type boost: pack + weekly + event
+        const boostedType = (pack && pack.boostedType) || weeklyTheme.boostedType || (activeEvent && activeEvent.bonuses && activeEvent.bonuses.boostedType);
+        const boostedCards = (pack && pack.boostedCards) || (activeEvent && activeEvent.bonuses && activeEvent.bonuses.boostedCards);
+        const typeFactor = Math.max(
+            (pack && pack.boostedType) ? (pack.boostFactor || 1) : 0,
+            weeklyTheme.boostedType ? (weeklyTheme.boostFactor || 1) : 0,
+            (activeEvent && activeEvent.bonuses && activeEvent.bonuses.boostedType) ? (activeEvent.bonuses.boostFactor || 1) : 0,
+            (activeEvent && activeEvent.bonuses && activeEvent.bonuses.boostedCards) ? (activeEvent.bonuses.boostFactor || 1) : 0
+        );
+
+        if (boostedType || boostedCards) {
             let pool = cardsByRarity(rarityId);
-            if (pack.boostedCards && pack.boostedCards.length > 0) {
-                const boosted = pool.filter(c => pack.boostedCards.includes(c.id));
-                if (boosted.length > 0 && Math.random() < 0.5 * (pack.boostFactor || 1)) {
+            if (boostedCards && boostedCards.length > 0) {
+                const boosted = pool.filter(c => boostedCards.includes(c.id));
+                if (boosted.length > 0 && Math.random() < Math.min(0.25, 0.08 * typeFactor)) {
                     return boosted[Math.floor(Math.random() * boosted.length)];
                 }
             }
-            if (pack.boostedType) {
-                const boosted = pool.filter(c => c.type === pack.boostedType);
-                if (boosted.length > 0 && Math.random() < 0.4 * (pack.boostFactor || 1)) {
+            if (boostedType) {
+                const boosted = pool.filter(c => c.type === boostedType);
+                if (boosted.length > 0 && Math.random() < Math.min(0.20, 0.06 * typeFactor)) {
                     return boosted[Math.floor(Math.random() * boosted.length)];
                 }
             }
@@ -575,12 +1082,21 @@ const Game = (() => {
 
     function openPackCards(pack) {
         const results = [];
-        const pityTriggered = state.pityCounter >= PITY_LIMIT - 1;
+        const foilResults = [];
+        const pityLimits = getPityLimits();
+        const pityTriggered = state.pityCounter >= pityLimits.legendary - 1;
+        const mythicPityTriggered = state.mythicPityCounter >= pityLimits.mythic - 1;
         let gotLegendary = false;
+        let gotMythic = false;
 
         for (let i = 0; i < pack.cards; i++) {
             let card;
-            if (pityTriggered && i === 0) {
+            if (mythicPityTriggered && i === 0) {
+                // Mythic pity: guaranteed mythic
+                card = rollCard('mythic', pack);
+                gotMythic = true;
+                gotLegendary = true;
+            } else if (pityTriggered && i === 0) {
                 card = rollCard('legendary', pack);
                 gotLegendary = true;
             } else if (pack.guaranteedEpic && i === 0) {
@@ -591,17 +1107,37 @@ const Game = (() => {
                 card = rollCard(null, pack);
             }
             if (['legendary', 'mythic'].includes(card.rarity)) gotLegendary = true;
+            if (card.rarity === 'mythic') gotMythic = true;
+
+            // Roll for foil variant
+            const isFoil = rollFoil();
             results.push(card);
+            foilResults.push(isFoil);
         }
 
+        // Update pity counters
         if (gotLegendary) {
             state.pityCounter = 0;
         } else {
             state.pityCounter++;
         }
 
-        results.sort((a, b) => RARITY_ORDER.indexOf(a.rarity) - RARITY_ORDER.indexOf(b.rarity));
-        return { cards: results, pityTriggered: pityTriggered && gotLegendary };
+        if (gotMythic) {
+            state.mythicPityCounter = 0;
+        } else {
+            state.mythicPityCounter++;
+        }
+
+        // Sort by rarity, keeping foil flags aligned
+        const combined = results.map((card, i) => ({ card, foil: foilResults[i] }));
+        combined.sort((a, b) => RARITY_ORDER.indexOf(a.card.rarity) - RARITY_ORDER.indexOf(b.card.rarity));
+
+        return {
+            cards: combined.map(c => c.card),
+            foils: combined.map(c => c.foil),
+            pityTriggered: pityTriggered && gotLegendary,
+            mythicPityTriggered: mythicPityTriggered && gotMythic,
+        };
     }
 
     // ---- Juice helpers ----
@@ -692,6 +1228,8 @@ const Game = (() => {
     }
 
     // ---- Pack opening flow ----
+    let pendingPackQueue = [];
+
     function buyPack(packId, isSeasonal = false) {
         if (isOpening) return;
         const source = isSeasonal ? SEASONAL_PACKS : PACKS;
@@ -714,22 +1252,32 @@ const Game = (() => {
     }
 
     function showPackOpening(pack) {
+        // If already opening, queue this pack for later
+        if (isOpening) {
+            pendingPackQueue.push(pack);
+            toast(`📦 Pack en file d'attente (${pendingPackQueue.length})`, 'gold');
+            return;
+        }
         isOpening = true;
 
         // Quick open mode: skip animation, go straight to reveal
         if (state.settings.quickOpen) {
-            const { cards, pityTriggered } = openPackCards(pack);
+            const { cards, foils, pityTriggered } = openPackCards(pack);
             state.totalPacksOpened++;
             trackQuest('packsOpened', 1);
-            if (pack.bonusCurrency) state.currency += pack.bonusCurrency;
-            // Track rarity pulls
-            cards.forEach(c => {
+            addXP(XP_SOURCES.packOpen);
+            addBattlePassXP(BATTLE_PASS_XP_SOURCES.packOpen);
+            addEventXP(20);
+            if (pack.bonusCurrency) state.currency += Math.floor(pack.bonusCurrency * BALANCE.bonusCurrencyMult);
+            // Track rarity pulls and foil cards
+            cards.forEach((c, i) => {
                 if (c.rarity === 'legendary') state.stats.legendaryPulled++;
                 if (c.rarity === 'mythic') state.stats.mythicPulled++;
                 if (c.rarity === 'epic') state.stats.epicPulled++;
+                if (foils[i]) addFoilCard(c.id);
             });
             save();
-            revealCardsQuick(cards, pack, pityTriggered);
+            revealCardsQuick(cards, pack, pityTriggered, foils);
             return;
         }
 
@@ -754,8 +1302,46 @@ const Game = (() => {
         }
         overlay.classList.remove('hidden');
 
+        // Skip button
+        const skipBtn = document.getElementById('opening-skip');
+        skipBtn.classList.remove('hidden');
+
         let clickCount = 0;
         const dots = progress.querySelectorAll('.opening-progress-dot');
+
+        const doOpen = () => {
+            packVisual.classList.remove('shaking');
+            packVisual.classList.add('exploding');
+            AudioEngine.packOpen();
+            hint.style.display = 'none';
+            progress.style.display = 'none';
+            skipBtn.classList.add('hidden');
+            if (!reducedMotion) screenShake('md');
+
+            setTimeout(() => {
+                overlay.classList.add('hidden');
+                const { cards, foils, pityTriggered } = openPackCards(pack);
+                state.totalPacksOpened++;
+                trackQuest('packsOpened', 1);
+                addXP(XP_SOURCES.packOpen);
+                addBattlePassXP(BATTLE_PASS_XP_SOURCES.packOpen);
+                addEventXP(20);
+                if (pack.bonusCurrency) state.currency += Math.floor(pack.bonusCurrency * BALANCE.bonusCurrencyMult);
+                cards.forEach((c, i) => {
+                    if (c.rarity === 'legendary') state.stats.legendaryPulled++;
+                    if (c.rarity === 'mythic') state.stats.mythicPulled++;
+                    if (c.rarity === 'epic') state.stats.epicPulled++;
+                    if (foils[i]) addFoilCard(c.id);
+                });
+                save();
+                revealCardsFaceDown(cards, pack, pityTriggered, foils);
+            }, reducedMotion ? 100 : 700);
+
+            packVisual.removeEventListener('click', handleClick);
+            skipBtn.removeEventListener('click', doOpen);
+        };
+
+        skipBtn.onclick = doOpen;
 
         const handleClick = () => {
             clickCount++;
@@ -768,29 +1354,7 @@ const Game = (() => {
             setTimeout(() => packVisual.classList.remove('shaking'), 150);
 
             if (clickCount >= 3) {
-                packVisual.classList.remove('shaking');
-                packVisual.classList.add('exploding');
-                AudioEngine.packOpen();
-                hint.style.display = 'none';
-                progress.style.display = 'none';
-                if (!reducedMotion) screenShake('md');
-
-                setTimeout(() => {
-                    overlay.classList.add('hidden');
-                    const { cards, pityTriggered } = openPackCards(pack);
-                    state.totalPacksOpened++;
-                    trackQuest('packsOpened', 1);
-                    if (pack.bonusCurrency) state.currency += pack.bonusCurrency;
-                    cards.forEach(c => {
-                        if (c.rarity === 'legendary') state.stats.legendaryPulled++;
-                        if (c.rarity === 'mythic') state.stats.mythicPulled++;
-                        if (c.rarity === 'epic') state.stats.epicPulled++;
-                    });
-                    save();
-                    revealCardsFaceDown(cards, pack, pityTriggered);
-                }, reducedMotion ? 100 : 700);
-
-                packVisual.removeEventListener('click', handleClick);
+                doOpen();
             }
         };
 
@@ -798,7 +1362,7 @@ const Game = (() => {
     }
 
     // ---- Quick Open reveal (all cards at once) ----
-    function revealCardsQuick(cards, pack, pityTriggered) {
+    function revealCardsQuick(cards, pack, pityTriggered, foils = []) {
         const overlay = document.getElementById('reveal-overlay');
         const container = document.getElementById('reveal-cards');
         const continueBtn = document.getElementById('reveal-continue');
@@ -818,8 +1382,11 @@ const Game = (() => {
 
         const newCards = [];
         let bestRarity = 'common';
+        let hasFoil = false;
 
         cards.forEach((card, i) => {
+            const isFoil = foils[i] || false;
+            if (isFoil) hasFoil = true;
             const isNew = ownedCount(card.id) === 0 && !state.seenCards.includes(card.id);
             state.collection[card.id] = ownedCount(card.id) + 1;
             if (isNew) {
@@ -831,10 +1398,16 @@ const Game = (() => {
             }
 
             const wrapper = document.createElement('div');
-            wrapper.className = `reveal-card-wrapper ${['epic','legendary','mythic'].includes(card.rarity) ? card.rarity + '-reveal' : ''}`;
+            wrapper.className = `reveal-card-wrapper ${['epic','legendary','mythic'].includes(card.rarity) ? card.rarity + '-reveal' : ''}${isFoil ? ' foil-reveal' : ''}`;
             wrapper.style.animationDelay = `${i * 0.08}s`;
-            wrapper.appendChild(createCardElement(card, { showCount: false }));
+            wrapper.appendChild(createCardElement(card, { showCount: false, foil: isFoil, onClick: () => {} }));
 
+            if (isFoil) {
+                const foilBadge = document.createElement('div');
+                foilBadge.className = 'reveal-foil-badge';
+                foilBadge.textContent = '✨ FOIL';
+                wrapper.appendChild(foilBadge);
+            }
             if (isNew) {
                 const badge = document.createElement('div');
                 badge.className = 'reveal-new-badge';
@@ -846,6 +1419,9 @@ const Game = (() => {
 
         save();
         AudioEngine.cardReveal(bestRarity);
+        if (hasFoil) {
+            setTimeout(() => AudioEngine.milestone(), 300);
+        }
 
         if (bestRarity === 'mythic') {
             screenFlash('red');
@@ -875,14 +1451,16 @@ const Game = (() => {
             updateCurrencyDisplay();
             renderAll();
             if (pack.bonusCurrency) {
-                toast(`+${pack.bonusCurrency} ◈ bonus`, 'gold');
+                toast(`+${Math.floor(pack.bonusCurrency * BALANCE.bonusCurrencyMult)} ◈ bonus`, 'gold');
                 bumpCurrency();
             }
+            showPostFirstPackGuidance();
+            processPackQueue();
         };
     }
 
     // ---- Face-down reveal ----
-    function revealCardsFaceDown(cards, pack, pityTriggered) {
+    function revealCardsFaceDown(cards, pack, pityTriggered, foils = []) {
         const overlay = document.getElementById('reveal-overlay');
         const container = document.getElementById('reveal-cards');
         const continueBtn = document.getElementById('reveal-continue');
@@ -905,9 +1483,10 @@ const Game = (() => {
         const cardBackMonth = pack.cardBackMonth !== undefined ? pack.cardBackMonth : null;
 
         cards.forEach((card, i) => {
+            const isFoil = foils[i] || false;
             const isNew = ownedCount(card.id) === 0 && !state.seenCards.includes(card.id);
             const wrapper = document.createElement('div');
-            wrapper.className = 'reveal-card-wrapper';
+            wrapper.className = `reveal-card-wrapper${isFoil ? ' foil-reveal' : ''}`;
             wrapper.style.animationDelay = `${i * 0.15}s`;
 
             const flipCard = document.createElement('div');
@@ -919,12 +1498,19 @@ const Game = (() => {
 
             const front = document.createElement('div');
             front.className = 'flip-card-face flip-card-front';
-            front.appendChild(createCardElement(card, { showCount: false }));
+            front.appendChild(createCardElement(card, { showCount: false, foil: isFoil, onClick: () => {} }));
             flipInner.appendChild(front);
 
             flipCard.appendChild(flipInner);
             wrapper.appendChild(flipCard);
 
+            if (isFoil) {
+                const foilBadge = document.createElement('div');
+                foilBadge.className = 'reveal-foil-badge';
+                foilBadge.textContent = '✨ FOIL';
+                foilBadge.style.display = 'none';
+                wrapper.appendChild(foilBadge);
+            }
             if (isNew) {
                 const badge = document.createElement('div');
                 badge.className = 'reveal-new-badge';
@@ -1004,9 +1590,11 @@ const Game = (() => {
             updateCurrencyDisplay();
             renderAll();
             if (pack.bonusCurrency) {
-                toast(`+${pack.bonusCurrency} ◈ bonus`, 'gold');
+                toast(`+${Math.floor(pack.bonusCurrency * BALANCE.bonusCurrencyMult)} ◈ bonus`, 'gold');
                 bumpCurrency();
             }
+            showPostFirstPackGuidance();
+            processPackQueue();
         };
     }
 
@@ -1067,6 +1655,9 @@ const Game = (() => {
 
         state.stats.fusionsDone++;
         trackQuest('fusionsDone', 1);
+        addXP(XP_SOURCES.fusion);
+        addBattlePassXP(BATTLE_PASS_XP_SOURCES.fusion);
+        addEventXP(25);
 
         const newCard = rollCardOfRarity(nextRarity);
         const isNew = ownedCount(newCard.id) === 0 && !state.seenCards.includes(newCard.id);
@@ -1097,7 +1688,7 @@ const Game = (() => {
         flipInner.appendChild(createCardBack());
         const front = document.createElement('div');
         front.className = 'flip-card-face flip-card-front';
-        front.appendChild(createCardElement(newCard, { showCount: false }));
+        front.appendChild(createCardElement(newCard, { showCount: false, onClick: () => {} }));
         flipInner.appendChild(front);
         flipCard.appendChild(flipInner);
         wrapper.appendChild(flipCard);
@@ -1170,6 +1761,9 @@ const Game = (() => {
         state.currency += reward;
         state.stats.totalEarned += reward;
         trackQuest('dailyClaimed', 1);
+        addXP(XP_SOURCES.dailyClaim);
+        addBattlePassXP(BATTLE_PASS_XP_SOURCES.dailyClaim);
+        addEventXP(15);
         save();
         updateCurrencyDisplay();
         bumpCurrency();
@@ -1177,7 +1771,6 @@ const Game = (() => {
         if (state.streak >= 3) sparkleBurst(window.innerWidth / 2, 100, 15);
         toast(`Offrande quotidienne : +${reward} ◈${bonusMsg}`, 'gold');
         renderShop();
-        renderStreak();
     }
 
     // ---- Milestones ----
@@ -1191,45 +1784,60 @@ const Game = (() => {
         if (!m.check(state)) return;
 
         state.claimedMilestones.push(id);
-        state.currency += m.reward;
+        const milestoneReward = Math.floor(m.reward * BALANCE.milestoneRewardMult);
+        state.currency += milestoneReward;
         save();
         updateCurrencyDisplay();
         bumpCurrency();
         AudioEngine.milestone();
         screenFlash('gold');
         sparkleBurst(window.innerWidth / 2, window.innerHeight / 3, 20);
-        toast(`🏆 ${m.name} : +${m.reward} ◈`, 'legendary');
+        toast(`🏆 ${m.name} : +${milestoneReward} ◈`, 'legendary');
         renderMilestones();
     }
 
     // ---- UI: Card element ----
     function createCardElement(card, opts = {}) {
-        const { showCount = true, locked = false, onClick = null, isNew = false } = opts;
+        const { showCount = true, locked = false, onClick = null, isNew = false, foil = false } = opts;
         const rarity = getRarity(card.rarity);
         const type = CARD_TYPE[card.type.toUpperCase()];
         const count = ownedCount(card.id);
+        const foilCount = ownedFoilCount(card.id);
         const hasHolo = ['rare', 'epic', 'legendary', 'mythic'].includes(card.rarity);
         const setInfo = card.set ? SETS.find(s => s.id === card.set) : null;
+        const imageInfo = typeof CARD_IMAGES !== 'undefined' ? CARD_IMAGES[card.id] : null;
+        const hasImage = imageInfo && imageInfo.url && !locked;
+        const isSVGFallback = imageInfo && imageInfo.isSVG;
 
         const el = document.createElement('div');
-        el.className = `card rarity-${card.rarity}${locked ? ' locked' : ''}${isNew ? ' is-new' : ''}`;
+        el.className = `card rarity-${card.rarity}${locked ? ' locked' : ''}${isNew ? ' is-new' : ''}${hasImage ? ' has-image' : ''}${isSVGFallback ? ' has-svg-fallback' : ''}${foil ? ' is-foil' : ''}`;
+
+        const artContent = hasImage
+            ? isSVGFallback
+                ? `<img src="${imageInfo.url}" alt="${card.name}" class="card-art-img card-art-svg-bg" loading="lazy">
+                   <span class="card-art-emoji-overlay">${card.emoji}</span>`
+                : `<img src="${imageInfo.url}" alt="${card.name}" class="card-art-img" style="object-position: ${imageInfo.position || 'center top'};" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+                   <span class="card-art-emoji-fallback" style="display:none;">${card.emoji}</span>`
+            : card.emoji;
 
         el.innerHTML = `
             <div class="card-inner">
                 <div class="card-art">
                     <span class="card-type-badge ${card.type}">${type.kanji}</span>
                     <span class="card-rarity-gem"></span>
-                    ${locked ? '' : card.emoji}
+                    ${locked ? '' : artContent}
                 </div>
                 <div class="card-info">
                     <div class="card-name">${locked ? '???' : card.name}</div>
                     <div class="card-name-jp">${locked ? '' : card.nameJp}</div>
-                    <div class="card-rarity-label">${rarity.name}</div>
+                    <div class="card-rarity-label">${rarity.name}${foil ? ' ✨' : ''}</div>
                 </div>
                 ${hasHolo && !locked ? '<div class="card-foil"></div><div class="card-glare"></div>' : ''}
+                ${foil ? '<div class="card-foil-overlay"></div>' : ''}
                 ${['legendary', 'mythic'].includes(card.rarity) && !locked ? '<div class="card-glitter"></div>' : ''}
                 ${setInfo && !locked ? `<div class="card-set-badge" title="${setInfo.name}">${setInfo.icon}</div>` : ''}
-                ${showCount && count > 0 ? `<div class="card-count">×${count}</div>` : ''}
+                ${foil ? '<div class="card-foil-badge">✨</div>' : ''}
+                ${showCount && count > 0 ? `<div class="card-count">×${count}${foilCount > 0 ? ` <span style="color:var(--accent-gold)">+${foilCount}✨</span>` : ''}</div>` : ''}
             </div>
         `;
 
@@ -1255,9 +1863,17 @@ const Game = (() => {
         const type = CARD_TYPE[card.type.toUpperCase()];
         const count = ownedCount(card.id);
         const setInfo = card.set ? SETS.find(s => s.id === card.set) : null;
+        const imageInfo = typeof CARD_IMAGES !== 'undefined' ? CARD_IMAGES[card.id] : null;
+
+        // Track viewed cards for NEW indicator
+        if (!state.viewedCards) state.viewedCards = [];
+        if (!state.viewedCards.includes(card.id)) {
+            state.viewedCards.push(card.id);
+            save();
+        }
 
         cardContainer.innerHTML = '';
-        cardContainer.appendChild(createCardElement(card, { showCount: false }));
+        cardContainer.appendChild(createCardElement(card, { showCount: false, locked: false }));
 
         info.innerHTML = `
             <h3>${card.name}</h3>
@@ -1267,6 +1883,14 @@ const Game = (() => {
             <p class="modal-lore">${card.lore}</p>
             ${setInfo ? `<div class="modal-set">${setInfo.icon} Membre du set ${setInfo.name} (${setInfo.nameJp})</div>` : ''}
             <div class="modal-count">Possédés : ×${count}</div>
+            ${imageInfo ? `
+                <div class="modal-image-credit">
+                    <div class="modal-credit-label">🖼️ Illustration</div>
+                    <div class="modal-credit-text">${imageInfo.credit}</div>
+                    <div class="modal-credit-artist">${imageInfo.artist}</div>
+                    <div class="modal-credit-license">${imageInfo.license} — via Wikimedia Commons</div>
+                </div>
+            ` : ''}
         `;
         modal.classList.remove('hidden');
     }
@@ -1391,7 +2015,7 @@ const Game = (() => {
             grid.appendChild(el);
         });
 
-        // Quick open toggle + Quests section
+        // Quick open toggle
         const extrasDiv = document.createElement('div');
         extrasDiv.style.gridColumn = '1 / -1';
         extrasDiv.innerHTML = `
@@ -1401,7 +2025,6 @@ const Game = (() => {
                     ⚡ Ouverture rapide (pas d'animation)
                 </label>
             </div>
-            <div id="quests-container"></div>
         `;
         grid.appendChild(extrasDiv);
 
@@ -1412,8 +2035,6 @@ const Game = (() => {
             AudioEngine.click();
             toast(state.settings.quickOpen ? '⚡ Ouverture rapide activée' : 'Animations activées', 'gold');
         });
-
-        renderQuests();
     }
 
     function updateFreePackUI() {
@@ -1450,7 +2071,13 @@ const Game = (() => {
             nextInfo = `<div class="free-pack-next">+1 dans <span id="free-pack-countdown-next">${formatCountdown(timeUntilNext)}</span></div>`;
         }
 
+        // "START HERE" badge for new players
+        const newPlayerBadge = isNewPlayer() && hasPack
+            ? '<div class="begin-here-badge">👆 COMMENCE ICI</div>'
+            : '';
+
         card.innerHTML = `
+            ${newPlayerBadge}
             <div style="display:flex;align-items:center;justify-content:center;gap:24px;flex-wrap:wrap;">
                 <div class="free-pack-visual">
                     <div class="pack-visual-small standard">
@@ -1512,10 +2139,14 @@ const Game = (() => {
             boostText = `<div class="pack-boost">✨ ${names} boostés ×${pack.boostFactor}</div>`;
         }
 
-        const pityPct = Math.min(100, (state.pityCounter / PITY_LIMIT) * 100);
-        const pityText = state.pityCounter > 0
-            ? `<div class="pack-pity">⚡ Pitié : ${state.pityCounter}/${PITY_LIMIT} packs sans Légendaire+
-               <div class="pity-bar"><div class="pity-bar-fill" style="width:${pityPct}%"></div></div></div>`
+        const pityLimits = getPityLimits();
+        const pityPct = Math.min(100, (state.pityCounter / pityLimits.legendary) * 100);
+        const mythicPityPct = Math.min(100, (state.mythicPityCounter / pityLimits.mythic) * 100);
+        const pityText = state.pityCounter > 0 || state.mythicPityCounter > 0
+            ? `<div class="pack-pity">⚡ Pitié : ${state.pityCounter}/${pityLimits.legendary} sans Légendaire+
+               <div class="pity-bar"><div class="pity-bar-fill" style="width:${pityPct}%"></div></div>
+               🌌 Mythique : ${state.mythicPityCounter}/${pityLimits.mythic}
+               <div class="pity-bar"><div class="pity-bar-fill" style="width:${mythicPityPct}%;background:var(--rarity-mythic)"></div></div></div>`
             : '';
 
         el.innerHTML = `
@@ -1534,6 +2165,38 @@ const Game = (() => {
         el.addEventListener('click', () => buyPack(pack.id, isSeasonal));
         el.addEventListener('mouseenter', () => AudioEngine.hover());
         return el;
+    }
+
+    // ---- Set progress bars (shown in collection tab) ----
+    function renderSetProgressBars() {
+        if (typeof SETS === 'undefined' || !SETS.length) return '';
+        const activeSets = SETS.filter(s => {
+            const prog = getSetProgress(s.id);
+            return prog.owned > 0 && !prog.complete;
+        });
+        if (activeSets.length === 0) return '';
+
+        return `
+            <div style="grid-column:1/-1;margin-top:8px;padding-top:12px;border-top:1px solid var(--border-subtle);">
+                <div style="font-size:11px;color:var(--text-dim);letter-spacing:2px;margin-bottom:8px;text-align:center;">🍀 SETS EN COURS</div>
+                <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;">
+                    ${activeSets.map(s => {
+                        const prog = getSetProgress(s.id);
+                        const pct = Math.round((prog.owned / prog.total) * 100);
+                        return `
+                            <div style="display:flex;align-items:center;gap:8px;background:var(--bg-tertiary);padding:6px 12px;border-radius:12px;border:1px solid var(--border-subtle);font-size:12px;">
+                                <span>${s.icon}</span>
+                                <span style="color:var(--text-secondary);">${s.name}</span>
+                                <span style="color:var(--accent-gold);font-weight:600;">${prog.owned}/${prog.total}</span>
+                                <div style="width:60px;height:4px;background:var(--bg-primary);border-radius:2px;overflow:hidden;">
+                                    <div style="width:${pct}%;height:100%;background:var(--accent-gold);border-radius:2px;"></div>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            </div>
+        `;
     }
 
     // ---- UI: Collection ----
@@ -1582,7 +2245,7 @@ const Game = (() => {
                     <div class="progress-bar"><div class="progress-bar-fill" style="width:${pct}%;background:${r.color}"></div></div>
                 </div>
             `;
-        }).join('');
+        }).join('') + renderSetProgressBars();
 
         renderMilestones();
 
@@ -1658,12 +2321,14 @@ const Game = (() => {
 
         filtered.forEach(card => {
             const owned = ownedCount(card.id) > 0;
+            const isNew = owned && !state.viewedCards.includes(card.id);
             grid.appendChild(createCardElement(card, {
                 locked: !owned,
-                onClick: owned ? undefined : () => {
-                    AudioEngine.error();
-                    toast('Esprit pas encore invoqué', 'red');
-                },
+                isNew,
+                onClick: owned ? () => {
+                    AudioEngine.click();
+                    showCardModal(card);
+                } : undefined,
             }));
         });
     }
@@ -1794,10 +2459,11 @@ const Game = (() => {
             const claimable = completed && !claimed;
             const cls = claimed ? 'completed' : claimable ? 'claimable' : '';
             const icon = claimed ? '✅' : claimable ? '🎁' : m.icon;
+            const displayReward = Math.floor(m.reward * BALANCE.milestoneRewardMult);
             return `
-                <div class="milestone-item ${cls}" data-id="${m.id}" title="${m.desc} — Récompense : ${m.reward}◈">
+                <div class="milestone-item ${cls}" data-id="${m.id}" title="${m.desc} — Récompense : ${displayReward}◈">
                     <span>${icon}</span><span>${m.name}</span>
-                    ${claimable ? `<strong style="color:var(--rarity-legendary)">+${m.reward}◈</strong>` : ''}
+                    ${claimable ? `<strong style="color:var(--rarity-legendary)">+${displayReward}◈</strong>` : ''}
                 </div>
             `;
         }).join('');
@@ -1886,19 +2552,132 @@ const Game = (() => {
         fuseBtn.onclick = fuseCards;
     }
 
-    function renderStreak() {
-        const el = document.getElementById('streak-display');
-        const count = document.getElementById('streak-count');
-        if (state.streak > 1) {
-            el.style.display = 'inline-flex';
-            count.textContent = state.streak;
-        } else {
-            el.style.display = 'none';
-        }
-    }
-
     function updateCurrencyDisplay() {
         document.getElementById('currency-amount').textContent = state.currency.toLocaleString('fr-FR');
+    }
+
+    // ---- Weekly Challenge Banner ----
+    function renderWeeklyBanner() {
+        const container = document.getElementById('weekly-banner');
+        if (!container) return;
+        const prog = getWeeklyChallengeProgress();
+        const theme = prog.theme;
+
+        container.innerHTML = `
+            <div class="weekly-banner-inner" style="border-color:${theme.color}44;">
+                <div class="weekly-icon" style="color:${theme.color}">${theme.icon}</div>
+                <div class="weekly-info">
+                    <div class="weekly-name" style="color:${theme.color}">${theme.name} <span style="font-size:12px;opacity:0.7">${theme.nameJp}</span></div>
+                    <div class="weekly-desc">${theme.desc}</div>
+                    <div class="weekly-challenge">
+                        <span>Défi : ${theme.challenge.desc}</span>
+                        <div class="weekly-progress-bar">
+                            <div class="weekly-progress-fill" style="width:${prog.percent}%;background:${theme.color}"></div>
+                        </div>
+                        <span class="weekly-count">${prog.progress}/${prog.target}</span>
+                        ${prog.complete && !prog.claimed
+                            ? `<button class="btn-primary btn-sm" id="btn-claim-weekly" style="margin-left:8px;">Réclamer +${theme.challenge.reward}◈</button>`
+                            : prog.claimed
+                                ? '<span style="color:var(--rarity-uncommon);font-size:12px;">✓ Réclamé</span>'
+                                : ''}
+                    </div>
+                </div>
+            </div>
+        `;
+
+        const btn = document.getElementById('btn-claim-weekly');
+        if (btn) btn.addEventListener('click', claimWeeklyChallenge);
+    }
+
+    // ---- Codex ----
+    function renderCodex() {
+        const container = document.getElementById('codex-container');
+        if (!container) return;
+
+        const progress = getCodexProgress();
+        const types = ['kami', 'yokai', 'tsukumogami', 'yurei'];
+
+        container.innerHTML = `
+            <div class="codex-header">
+                <h3>📖 Codex des Esprits</h3>
+                <p>Découvre le folklore japonais derrière chaque esprit. ${progress.read}/${progress.total} entrées lues (${progress.percent}%)</p>
+                <div class="codex-progress-bar"><div class="codex-progress-fill" style="width:${progress.percent}%"></div></div>
+            </div>
+            ${types.map(typeId => {
+                const typeInfo = CODEX_TYPE_LORE[typeId];
+                const typeCards = CARDS.filter(c => c.type === typeId);
+                const ownedInType = typeCards.filter(c => ownedCount(c.id) > 0).length;
+                const typeData = CARD_TYPE[typeId.toUpperCase()];
+
+                return `
+                    <div class="codex-section">
+                        <div class="codex-type-header" data-type="${typeId}">
+                            <span class="codex-type-kanji">${typeData.kanji}</span>
+                            <div>
+                                <h4>${typeInfo.title}</h4>
+                                <span class="codex-type-count">${ownedInType}/${typeCards.length} découverts</span>
+                            </div>
+                            <span class="codex-toggle">▼</span>
+                        </div>
+                        <div class="codex-type-content" id="codex-type-${typeId}" style="display:none;">
+                            <p class="codex-intro">${typeInfo.intro}</p>
+                            <p class="codex-culture">🏯 ${typeInfo.culture}</p>
+                            <div class="codex-cards-grid">
+                                ${typeCards.map(card => {
+                                    const owned = ownedCount(card.id) > 0;
+                                    const isRead = state.codexRead.includes(card.id);
+                                    const extendedLore = CODEX_EXTENDED_LORE[card.id];
+                                    return `
+                                        <div class="codex-card-entry ${owned ? 'owned' : 'locked'} ${isRead ? 'read' : ''}" data-card-id="${card.id}">
+                                            <div class="codex-card-emoji">${owned ? card.emoji : '❓'}</div>
+                                            <div class="codex-card-info">
+                                                <div class="codex-card-name">${owned ? card.name : '???'}</div>
+                                                <div class="codex-card-jp">${owned ? card.nameJp : ''}</div>
+                                                ${owned ? `<div class="codex-card-lore">${extendedLore || card.lore}</div>` : '<div class="codex-card-locked">Invoque cet esprit pour découvrir son histoire</div>'}
+                                            </div>
+                                            ${isRead ? '<span class="codex-read-badge">✓</span>' : ''}
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('')}
+        `;
+
+        // Toggle sections
+        container.querySelectorAll('.codex-type-header').forEach(header => {
+            header.addEventListener('click', () => {
+                AudioEngine.click();
+                const typeId = header.dataset.type;
+                const content = document.getElementById(`codex-type-${typeId}`);
+                const toggle = header.querySelector('.codex-toggle');
+                if (content.style.display === 'none') {
+                    content.style.display = 'block';
+                    toggle.textContent = '▲';
+                } else {
+                    content.style.display = 'none';
+                    toggle.textContent = '▼';
+                }
+            });
+        });
+
+        // Mark as read when clicking owned entries
+        container.querySelectorAll('.codex-card-entry.owned').forEach(entry => {
+            entry.addEventListener('click', () => {
+                const cardId = entry.dataset.cardId;
+                markCodexRead(cardId);
+                entry.classList.add('read');
+                if (!entry.querySelector('.codex-read-badge')) {
+                    const badge = document.createElement('span');
+                    badge.className = 'codex-read-badge';
+                    badge.textContent = '✓';
+                    entry.appendChild(badge);
+                }
+                AudioEngine.click();
+            });
+        });
     }
 
     function addCurrency(amount) {
@@ -1914,6 +2693,9 @@ const Game = (() => {
         state.stats.minigameEarnings += earnings;
         trackQuest('minigamesPlayed', 1);
         trackQuest('minigameEarnings', earnings);
+        addXP(XP_SOURCES.minigamePlay);
+        addBattlePassXP(BATTLE_PASS_XP_SOURCES.minigamePlay);
+        addEventXP(5);
         save();
         checkBadges();
     }
@@ -1968,137 +2750,206 @@ const Game = (() => {
         });
     }
 
-    // ---- UI: Craft ----
-    function renderCraft() {
-        const container = document.getElementById('craft-container');
+    // ---- Login Calendar ----
+    function renderLoginCalendar() {
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = now.getMonth();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const firstDay = new Date(year, month, 1).getDay();
+        const monthName = now.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+
+        const loginSet = new Set(state.loginDays || []);
+        const today = now.toISOString().slice(0, 10);
+
+        let cells = '';
+        for (let i = 0; i < (firstDay === 0 ? 6 : firstDay - 1); i++) {
+            cells += '<div style="width:36px;height:36px;"></div>';
+        }
+        for (let d = 1; d <= daysInMonth; d++) {
+            const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+            const logged = loginSet.has(dateStr);
+            const isToday = dateStr === today;
+            cells += `
+                <div style="width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:8px;font-size:12px;font-weight:${isToday ? '700' : '400'};background:${logged ? 'var(--accent-gold)' : 'var(--bg-tertiary)'};color:${logged ? 'var(--bg-primary)' : isToday ? 'var(--accent-gold)' : 'var(--text-dim)'};border:${isToday ? '2px solid var(--accent-gold)' : '1px solid var(--border-subtle)'};" title="${dateStr}${logged ? ' — connecté' : ''}">
+                    ${d}
+                </div>
+            `;
+        }
+
+        const totalThisMonth = Object.keys(loginSet).filter(d => d.startsWith(`${year}-${String(month + 1).padStart(2, '0')}`)).length;
+
+        return `
+            <div class="stats-section" style="grid-column:1/-1;">
+                <h3>📅 Calendrier de connexion — ${monthName}</h3>
+                <div style="display:flex;justify-content:center;margin-bottom:12px;">
+                    <div style="display:grid;grid-template-columns:repeat(7,36px);gap:4px;">
+                        ${['L','M','M','J','V','S','D'].map(d => `<div style="width:36px;text-align:center;font-size:10px;color:var(--text-dim);font-weight:600;">${d}</div>`).join('')}
+                        ${cells}
+                    </div>
+                </div>
+                <p style="text-align:center;color:var(--text-secondary);font-size:13px;">${totalThisMonth} jour${totalThisMonth > 1 ? 's' : ''} connecté${totalThisMonth > 1 ? 's' : ''} ce mois-ci</p>
+            </div>
+        `;
+    }
+
+    // ---- UI: Battle Pass ----
+    function renderBattlePass() {
+        const container = document.getElementById('battlepass-container');
         if (!container) return;
 
-        const dustDisplay = `
-            <div class="craft-dust-display">
-                <span class="craft-dust-icon">✨</span>
-                <span class="craft-dust-amount">${state.dust.toLocaleString('fr-FR')}</span>
-                <span class="craft-dust-label">poussière spirituelle</span>
-            </div>
-        `;
-
-        // Missing cards that can be crafted
-        const missing = CARDS.filter(c => ownedCount(c.id) === 0);
-        const craftable = missing.filter(c => state.dust >= CRAFT_COSTS[c.rarity]);
-
-        // Duplicates that can be disenchanted
-        const duplicates = CARDS.filter(c => ownedCount(c.id) > 1);
+        const prog = getBattlePassProgress();
+        const season = prog.season;
+        const unclaimedCount = BATTLE_PASS_REWARDS.filter(r => r.tier <= prog.currentTier && !state.battlePass.claimedTiers.includes(r.tier)).length;
 
         container.innerHTML = `
-            ${dustDisplay}
-            <div class="craft-tabs">
-                <button class="filter-btn active" data-craft-tab="forge">🔨 Forger</button>
-                <button class="filter-btn" data-craft-tab="disenchant">💫 Désenchanter</button>
+            <div class="bp-header" style="border-color:${season.color}44;">
+                <div class="bp-season-icon" style="color:${season.color}">${season.icon}</div>
+                <div class="bp-season-info">
+                    <h3 style="color:${season.color}">${season.name} <span style="font-size:14px;opacity:0.7">${season.nameJp}</span></h3>
+                    <p>${season.desc}</p>
+                </div>
+                <div class="bp-xp-display">
+                    <div class="bp-tier-badge" style="background:${season.color}">${prog.currentTier}</div>
+                    <div class="bp-xp-bar">
+                        <div class="bp-xp-fill" style="width:${prog.percent}%;background:${season.color}"></div>
+                    </div>
+                    <span class="bp-xp-text">${prog.xpInTier}/100 XP</span>
+                </div>
             </div>
-            <div id="craft-tab-content"></div>
+            ${unclaimedCount > 0 ? `
+                <div style="text-align:center;margin:16px 0;">
+                    <button class="btn-primary" id="btn-claim-all-bp">🎁 Tout réclamer (${unclaimedCount})</button>
+                </div>
+            ` : ''}
+            <div class="bp-track">
+                ${BATTLE_PASS_REWARDS.map(reward => {
+                    const unlocked = reward.tier <= prog.currentTier;
+                    const claimed = state.battlePass.claimedTiers.includes(reward.tier);
+                    const isNext = reward.tier === prog.currentTier + 1;
+                    return `
+                        <div class="bp-tier ${unlocked ? 'unlocked' : 'locked'} ${claimed ? 'claimed' : ''} ${isNext ? 'next' : ''}" data-tier="${reward.tier}">
+                            <div class="bp-tier-number">${reward.tier}</div>
+                            <div class="bp-reward-icon">${claimed ? '✓' : reward.icon}</div>
+                            <div class="bp-reward-label">${reward.label}</div>
+                            ${unlocked && !claimed ? `<button class="bp-claim-btn" data-tier="${reward.tier}">Réclamer</button>` : ''}
+                            ${claimed ? '<div class="bp-claimed-overlay">✓</div>' : ''}
+                            ${!unlocked ? `<div class="bp-lock-overlay">🔒 ${getBattlePassXPForTier(reward.tier)} XP</div>` : ''}
+                        </div>
+                    `;
+                }).join('')}
+            </div>
         `;
 
-        const tabContent = container.querySelector('#craft-tab-content');
-
-        function showForgeTab() {
-            container.querySelectorAll('.craft-tabs .filter-btn').forEach((b, i) => b.classList.toggle('active', i === 0));
-            if (missing.length === 0) {
-                tabContent.innerHTML = '<p style="text-align:center;color:var(--text-dim);padding:40px;">🎉 Collection complète ! Rien à forger.</p>';
-                return;
-            }
-            tabContent.innerHTML = `
-                <p style="text-align:center;color:var(--text-secondary);font-size:13px;margin-bottom:16px;">
-                    ${craftable.length} carte${craftable.length > 1 ? 's' : ''} forgeable${craftable.length > 1 ? 's' : ''} avec ta poussière
-                </p>
-                <div class="craft-grid">
-                    ${missing.map(card => {
-                        const cost = CRAFT_COSTS[card.rarity];
-                        const canAfford = state.dust >= cost;
-                        const rarity = getRarity(card.rarity);
-                        return `
-                            <div class="craft-card ${canAfford ? 'affordable' : 'unaffordable'}" data-card="${card.id}">
-                                <div class="craft-card-emoji" style="opacity:${canAfford ? 1 : 0.3}">${card.emoji}</div>
-                                <div class="craft-card-name">${card.name}</div>
-                                <div class="craft-card-rarity" style="color:${rarity.color}">${rarity.name}</div>
-                                <div class="craft-card-cost" style="color:${canAfford ? 'var(--accent-gold)' : 'var(--text-dim)'}">✨ ${cost}</div>
-                            </div>
-                        `;
-                    }).join('')}
-                </div>
-            `;
-            tabContent.querySelectorAll('.craft-card.affordable').forEach(el => {
-                el.addEventListener('click', () => {
-                    if (confirm(`Forger ${getCard(el.dataset.card).name} pour ✨${CRAFT_COSTS[getCard(el.dataset.card).rarity]} ?`)) {
-                        if (craftCard(el.dataset.card)) {
-                            renderCraft();
-                            renderAll();
-                        }
-                    }
-                });
-            });
-        }
-
-        function showDisenchantTab() {
-            container.querySelectorAll('.craft-tabs .filter-btn').forEach((b, i) => b.classList.toggle('active', i === 1));
-            if (duplicates.length === 0) {
-                tabContent.innerHTML = '<p style="text-align:center;color:var(--text-dim);padding:40px;">Aucun doublon à désenchanter.</p>';
-                return;
-            }
-            const totalDust = duplicates.reduce((s, c) => s + DISENCHANT_VALUES[c.rarity] * (ownedCount(c.id) - 1), 0);
-            tabContent.innerHTML = `
-                <p style="text-align:center;color:var(--text-secondary);font-size:13px;margin-bottom:16px;">
-                    ${duplicates.length} carte${duplicates.length > 1 ? 's' : ''} en double — jusqu'à <strong style="color:var(--accent-gold)">✨${totalDust}</strong> récupérables
-                </p>
-                <button class="btn-secondary" id="disenchant-all" style="display:block;margin:0 auto 16px;">💫 Tout désenchanter (garde 1 de chaque)</button>
-                <div class="craft-grid">
-                    ${duplicates.map(card => {
-                        const count = ownedCount(card.id);
-                        const value = DISENCHANT_VALUES[card.rarity];
-                        const rarity = getRarity(card.rarity);
-                        return `
-                            <div class="craft-card disenchantable" data-card="${card.id}">
-                                <div class="craft-card-emoji">${card.emoji}</div>
-                                <div class="craft-card-name">${card.name}</div>
-                                <div class="craft-card-rarity" style="color:${rarity.color}">${rarity.name}</div>
-                                <div class="craft-card-count">×${count}</div>
-                                <div class="craft-card-cost" style="color:var(--rarity-uncommon)">+✨${value * (count - 1)}</div>
-                            </div>
-                        `;
-                    }).join('')}
-                </div>
-            `;
-            tabContent.querySelector('#disenchant-all')?.addEventListener('click', () => {
-                if (confirm(`Désenchanter tous les doublons pour ✨${totalDust} ? (tu gardes 1 exemplaire de chaque)`)) {
-                    let total = 0;
-                    duplicates.forEach(card => {
-                        total += disenchantCard(card.id, ownedCount(card.id) - 1);
-                    });
-                    AudioEngine.milestone();
-                    toast(`+${total} ✨ au total`, 'gold');
-                    renderCraft();
-                    renderAll();
-                }
-            });
-            tabContent.querySelectorAll('.craft-card.disenchantable').forEach(el => {
-                el.addEventListener('click', () => {
-                    const card = getCard(el.dataset.card);
-                    const count = ownedCount(card.id);
-                    if (count > 1 && confirm(`Désenchanter 1 exemplaire de ${card.name} pour ✨${DISENCHANT_VALUES[card.rarity]} ?`)) {
-                        disenchantCard(card.id, 1);
-                        renderCraft();
-                        renderAll();
-                    }
-                });
-            });
-        }
-
-        container.querySelectorAll('.craft-tabs .filter-btn').forEach((btn, i) => {
-            btn.addEventListener('click', () => {
+        container.querySelectorAll('.bp-claim-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
                 AudioEngine.click();
-                if (i === 0) showForgeTab(); else showDisenchantTab();
+                claimBattlePassReward(parseInt(btn.dataset.tier));
             });
         });
 
-        showForgeTab();
+        const claimAllBtn = document.getElementById('btn-claim-all-bp');
+        if (claimAllBtn) claimAllBtn.addEventListener('click', () => { AudioEngine.click(); claimAllBattlePassRewards(); });
+    }
+
+    // ---- UI: Event Banner ----
+    function renderEventBanner() {
+        const container = document.getElementById('event-banner');
+        if (!container) return;
+
+        const activeEvent = getActiveEvent();
+        const nextEvent = getNextEvent();
+
+        if (activeEvent) {
+            const prog = getEventProgress();
+            container.innerHTML = `
+                <div class="event-banner-active" style="border-color:${activeEvent.color}66;background:linear-gradient(135deg, ${activeEvent.color}11 0%, var(--bg-secondary) 100%);">
+                    <div class="event-icon" style="color:${activeEvent.color}">${activeEvent.icon}</div>
+                    <div class="event-info">
+                        <div class="event-name" style="color:${activeEvent.color}">${activeEvent.name} <span style="font-size:12px;opacity:0.7">${activeEvent.nameJp}</span></div>
+                        <div class="event-desc">${activeEvent.desc}</div>
+                        <div class="event-countdown">⏰ Plus que <strong>${activeEvent.daysLeft} jour${activeEvent.daysLeft > 1 ? 's' : ''}</strong> !</div>
+                    </div>
+                    <div class="event-rewards">
+                        ${activeEvent.rewards.map(r => {
+                            const claimed = prog.claimedRewards.includes(r.id);
+                            const canClaim = prog.xp >= r.xpRequired && !claimed;
+                            return `
+                                <div class="event-reward ${claimed ? 'claimed' : ''} ${canClaim ? 'can-claim' : ''}" data-reward-id="${r.id}">
+                                    <span class="event-reward-icon">${claimed ? '✓' : r.icon}</span>
+                                    <span class="event-reward-label">${r.label}</span>
+                                    ${canClaim ? `<button class="btn-primary btn-sm event-claim-btn" data-reward-id="${r.id}">Réclamer</button>` : ''}
+                                    ${!claimed && !canClaim ? `<span class="event-reward-xp">${r.xpRequired} XP</span>` : ''}
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            `;
+
+            container.querySelectorAll('.event-claim-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    AudioEngine.click();
+                    claimEventReward(btn.dataset.rewardId);
+                });
+            });
+        } else if (nextEvent) {
+            container.innerHTML = `
+                <div class="event-banner-next">
+                    <span class="event-next-icon">${nextEvent.icon}</span>
+                    <span>Prochain événement : <strong style="color:${nextEvent.color}">${nextEvent.name}</strong> dans ${nextEvent.daysUntil} jour${nextEvent.daysUntil > 1 ? 's' : ''}</span>
+                </div>
+            `;
+        } else {
+            container.innerHTML = '';
+        }
+    }
+
+    // ---- Save System / Backup Section ----
+    function renderSaveSystemSection() {
+        if (typeof SaveSystem === 'undefined') return '';
+
+        const backupInfo = SaveSystem.getBackupInfo();
+        const slots = [
+            { id: 'recent', label: 'Récent', icon: '🕐', desc: 'Toutes les 5 min' },
+            { id: 'hourly', label: 'Horaire', icon: '⏰', desc: 'Toutes les heures' },
+            { id: 'daily', label: 'Quotidien', icon: '📅', desc: 'Tous les jours' },
+        ];
+
+        return `
+            <div class="stats-section" style="grid-column:1/-1;">
+                <h3>💾 Sauvegarde & Backups</h3>
+                <div class="stats-rows">
+                    <div class="stats-row"><span>Mode</span><strong>💾 Local sécurisé</strong></div>
+                    <div class="stats-row"><span>Intégrité</span><strong>🔐 Checksum FNV-1a</strong></div>
+                    <div class="stats-row"><span>Version save</span><strong>v${SaveSystem.SAVE_VERSION}</strong></div>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px;">
+                    ${slots.map(slot => {
+                        const info = backupInfo[slot.id];
+                        const exists = info?.exists;
+                        const valid = info?.valid;
+                        return `
+                            <div style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 14px;background:var(--bg-tertiary);border:1px solid var(--border-subtle);border-radius:10px;min-width:100px;">
+                                <span style="font-size:20px;">${slot.icon}</span>
+                                <span style="font-size:11px;color:var(--text-secondary);">${slot.label}</span>
+                                <span style="font-size:10px;color:${exists && valid ? 'var(--rarity-uncommon)' : 'var(--text-dim)'};">
+                                    ${exists ? (valid ? info.ageText : '⚠️ Corrompu') : 'Vide'}
+                                </span>
+                                ${exists && valid ? `
+                                    <button class="btn-secondary btn-sm save-restore-btn" data-slot="${slot.id}" style="font-size:10px;padding:4px 10px;">Restaurer</button>
+                                ` : ''}
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+                <p style="color:var(--text-dim);font-size:11px;text-align:center;margin-top:8px;">
+                    Sauvegarde auto toutes les minutes + backups rotatifs.<br>
+                    Checksum détecte toute corruption ou modification.
+                </p>
+            </div>
+        `;
     }
 
     // ---- UI: Stats / Profile ----
@@ -2110,10 +2961,10 @@ const Game = (() => {
         const playHours = Math.floor(state.stats.playTimeSeconds / 3600);
         const playMinutes = Math.floor((state.stats.playTimeSeconds % 3600) / 60);
         const totalCards = totalOwned();
-        const totalDustEarned = state.stats.cardsDisenchanted > 0 ? '—' : '0';
 
-        // Calculate actual pull rates
-        const totalPulls = state.totalPacksOpened * 5;
+        // Calculate actual pull rates (packs now contain 4 cards)
+        const cardsPerPack = PACKS.find(p => p.id === 'standard')?.cards || 4;
+        const totalPulls = state.totalPacksOpened * cardsPerPack;
         const legendaryRate = totalPulls > 0 ? ((state.stats.legendaryPulled / totalPulls) * 100).toFixed(2) : '0';
         const mythicRate = totalPulls > 0 ? ((state.stats.mythicPulled / totalPulls) * 100).toFixed(2) : '0';
 
@@ -2122,15 +2973,38 @@ const Game = (() => {
         const expectedLegendary = ((RARITY.LEGENDARY.weight / totalWeight) * 100).toFixed(2);
         const expectedMythic = ((RARITY.MYTHIC.weight / totalWeight) * 100).toFixed(2);
 
+        const xpProg = getXPProgress();
+
         container.innerHTML = `
             <div class="stats-grid">
+                <div class="stats-section" style="grid-column:1/-1;">
+                    <h3>🎖️ Niveau & Série</h3>
+                    <div style="display:flex;align-items:center;gap:24px;flex-wrap:wrap;justify-content:center;">
+                        <div style="text-align:center;">
+                            <div style="font-size:36px;font-weight:700;color:var(--accent-gold);font-family:var(--font-jp);">${xpProg.level}</div>
+                            <div style="font-size:12px;color:var(--text-dim);">Niveau / ${LEVEL_MAX}</div>
+                            <div style="width:120px;height:6px;background:var(--bg-tertiary);border-radius:3px;margin-top:6px;overflow:hidden;">
+                                <div style="width:${xpProg.percent}%;height:100%;background:var(--accent-gold);border-radius:3px;"></div>
+                            </div>
+                            <div style="font-size:11px;color:var(--text-dim);margin-top:4px;">${xpProg.current}/${xpProg.needed} XP</div>
+                        </div>
+                        <div style="text-align:center;">
+                            <div style="font-size:36px;font-weight:700;color:var(--rarity-legendary);">🔥 ${state.streak}</div>
+                            <div style="font-size:12px;color:var(--text-dim);">jours de série</div>
+                        </div>
+                        <div style="text-align:center;">
+                            <div style="font-size:36px;font-weight:700;color:var(--accent-gold);">✨ ${uniqueFoilCards()}</div>
+                            <div style="font-size:12px;color:var(--text-dim);">cartes foil uniques</div>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="stats-section">
                     <h3>📊 Collection</h3>
                     <div class="stats-rows">
                         <div class="stats-row"><span>Esprits uniques</span><strong>${uniqueOwned()} / ${CARDS.length}</strong></div>
                         <div class="stats-row"><span>Complétion</span><strong>${completionPct}%</strong></div>
                         <div class="stats-row"><span>Total cartes</span><strong>${totalCards}</strong></div>
-                        <div class="stats-row"><span>Poussière spirituelle</span><strong>✨ ${state.dust}</strong></div>
                     </div>
                     <div class="stats-completion-bar">
                         <div class="stats-completion-fill" style="width:${completionPct}%"></div>
@@ -2145,7 +3019,8 @@ const Game = (() => {
                         <div class="stats-row"><span>Épiques obtenues</span><strong>${state.stats.epicPulled}</strong></div>
                         <div class="stats-row"><span>Légendaires obtenues</span><strong>${state.stats.legendaryPulled}</strong></div>
                         <div class="stats-row"><span>Mythiques obtenues</span><strong>${state.stats.mythicPulled}</strong></div>
-                        <div class="stats-row"><span>Compteur de pitié</span><strong>${state.pityCounter}/${PITY_LIMIT}</strong></div>
+                        <div class="stats-row"><span>Compteur de pitié</span><strong>${state.pityCounter}/${getPityLimits().legendary}</strong></div>
+                        <div class="stats-row"><span>Pitié mythique</span><strong>${state.mythicPityCounter}/${getPityLimits().mythic}</strong></div>
                     </div>
                 </div>
 
@@ -2158,11 +3033,9 @@ const Game = (() => {
                 </div>
 
                 <div class="stats-section">
-                    <h3>⚗️ Artisanat</h3>
+                    <h3>⚗️ Fusion</h3>
                     <div class="stats-rows">
                         <div class="stats-row"><span>Fusions réalisées</span><strong>${state.stats.fusionsDone}</strong></div>
-                        <div class="stats-row"><span>Cartes forgées</span><strong>${state.stats.cardsCrafted}</strong></div>
-                        <div class="stats-row"><span>Cartes désenchantées</span><strong>${state.stats.cardsDisenchanted}</strong></div>
                     </div>
                 </div>
 
@@ -2190,6 +3063,18 @@ const Game = (() => {
                         <div class="stats-row"><span>Membre depuis</span><strong>${state.stats.firstPlayed ? new Date(state.stats.firstPlayed).toLocaleDateString('fr-FR') : '—'}</strong></div>
                     </div>
                 </div>
+
+                <div class="stats-section">
+                    <h3>📖 Codex & Foil</h3>
+                    <div class="stats-rows">
+                        <div class="stats-row"><span>XP total</span><strong>${state.xp.toLocaleString('fr-FR')}</strong></div>
+                        <div class="stats-row"><span>Cartes foil uniques</span><strong>✨ ${uniqueFoilCards()} / ${CARDS.length}</strong></div>
+                        <div class="stats-row"><span>Total cartes foil</span><strong>✨ ${totalFoilCards()}</strong></div>
+                        <div class="stats-row"><span>Codex lu</span><strong>📖 ${state.codexRead.length} / ${CARDS.length}</strong></div>
+                    </div>
+                </div>
+
+                ${renderLoginCalendar()}
             </div>
 
             <div class="stats-section" style="grid-column:1/-1;">
@@ -2206,20 +3091,69 @@ const Game = (() => {
                     }).join('')}
                 </div>
             </div>
+
+            ${renderSaveSystemSection()}
+
+            ${typeof IMAGE_CREDITS !== 'undefined' ? `
+            <div class="stats-section" style="grid-column:1/-1;">
+                <h3>🖼️ ${IMAGE_CREDITS.title}</h3>
+                <p style="color:var(--text-secondary);font-size:13px;line-height:1.6;margin-bottom:16px;">${IMAGE_CREDITS.description}</p>
+                <div class="credits-sources">
+                    ${IMAGE_CREDITS.sources.map(s => `
+                        <a href="${s.url}" target="_blank" rel="noopener" class="credit-source-link">
+                            <strong>${s.name}</strong>
+                            <span>${s.note}</span>
+                        </a>
+                    `).join('')}
+                </div>
+                <p style="color:var(--text-dim);font-size:11px;margin-top:12px;text-align:center;">
+                    Toutes les illustrations sont dans le domaine public. Les crédits détaillés apparaissent dans chaque fiche de carte.
+                </p>
+            </div>
+            ` : ''}
         `;
+
+        // Wire save system backup buttons
+        document.querySelectorAll('.save-restore-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const slot = btn.dataset.slot;
+                const result = SaveSystem.restoreBackup(slot);
+                if (result.error) {
+                    toast('Erreur: ' + result.error, 'red');
+                    return;
+                }
+                const slotLabels = { recent: 'récent', hourly: 'horaire', daily: 'quotidien' };
+                showConfirmModal(
+                    `Restaurer le backup <strong>${slotLabels[slot]}</strong> ?<br>Ta collection actuelle sera remplacée.`,
+                    () => {
+                        state = { ...state, ...result.state };
+                        save();
+                        renderAll();
+                        toast('♻️ Backup restauré !', 'gold');
+                        AudioEngine.milestone();
+                    },
+                    'Restaurer',
+                    true
+                );
+            });
+        });
     }
 
     function renderAll() {
         updateCurrencyDisplay();
-        renderStreak();
         renderShop();
         renderCollection();
-        renderSets();
-        renderAltar();
-        renderCraft();
-        renderQuests();
         renderStats();
+        renderBattlePass();
+        renderEventBanner();
+        renderWeeklyBanner();
+        renderQuests();
         if (currentView === 'arcade') renderArcade();
+        if (currentView === 'collection') {
+            renderSets();
+            if (collectionSubTab === 'codex') renderCodex();
+            if (collectionSubTab === 'fusion') renderAltar();
+        }
         checkBadges();
         checkAchievements();
     }
@@ -2235,16 +3169,63 @@ const Game = (() => {
         setTimeout(() => el.remove(), duration);
     }
 
+    // ---- Sekki (24 micro-seasons) ----
+    function initSekki() {
+        currentSekki = getCurrentSekki();
+        const next = getNextSekki();
+        const progress = getSekkiProgress();
+        const season = SEASONS[currentSekki.season];
+
+        // Apply seasonal CSS custom properties
+        const root = document.documentElement;
+        root.style.setProperty('--sekki-color', currentSekki.color);
+        root.style.setProperty('--sekki-color-dim', currentSekki.colorDim);
+        root.style.setProperty('--season-bg-tint', season ? season.bgTint : 'transparent');
+        root.style.setProperty('--season-accent', season ? season.accent : currentSekki.color);
+
+        // Update header indicator
+        const el = document.getElementById('sekki-indicator');
+        if (el) {
+            el.innerHTML = `
+                <span class="sekki-kanji" style="color:${currentSekki.color}">${currentSekki.kanji}</span>
+                <span class="sekki-info">
+                    <span class="sekki-name">${currentSekki.nameFr}</span>
+                    <span class="sekki-countdown">${next.sekki.kanji} ${next.sekki.nameFr} dans ${next.daysRemaining}j</span>
+                </span>
+            `;
+            el.title = `${currentSekki.kanji} ${currentSekki.name} (${currentSekki.nameFr})\n${currentSekki.desc}\n\n« ${currentSekki.haiku} »\n\nProgression: ${progress.percent}% — ${progress.remaining}j restants\nProchain: ${next.sekki.kanji} ${next.sekki.nameFr} dans ${next.daysRemaining} jours`;
+            el.style.setProperty('--sekki-color', currentSekki.color);
+        }
+    }
+
     // ---- Particles ----
     function initParticles() {
         if (reducedMotion) return;
         const container = document.getElementById('particles');
         const hanafuda = getHanafudaMonth();
-        const symbols = ['神', '妖', '狐', '鬼', hanafuda.kanji, '⛩️', '✦', '🍃'];
+
+        // Use sekki particle type if available, otherwise fall back to defaults
+        let symbols, colors, particleClass;
+        if (currentSekki && typeof PARTICLE_TYPES !== 'undefined' && PARTICLE_TYPES[currentSekki.particle]) {
+            const pt = PARTICLE_TYPES[currentSekki.particle];
+            symbols = pt.symbols;
+            colors = pt.colors;
+            particleClass = currentSekki.particle;
+        } else {
+            symbols = ['神', '妖', '狐', '鬼', hanafuda.kanji, '⛩️', '✦', '🍃'];
+            colors = null;
+            particleClass = '';
+        }
+
         for (let i = 0; i < 20; i++) {
             const p = document.createElement('div');
-            p.className = `particle${Math.random() > 0.6 ? ' sakura' : ''}`;
+            p.className = `particle${particleClass ? ' ' + particleClass : ''}${!particleClass && Math.random() > 0.6 ? ' sakura' : ''}`;
             p.textContent = symbols[Math.floor(Math.random() * symbols.length)];
+            if (colors && colors.length > 0) {
+                const c = colors[Math.floor(Math.random() * colors.length)];
+                p.style.color = c;
+                p.style.textShadow = `0 0 10px ${c}`;
+            }
             p.style.left = `${Math.random() * 100}%`;
             p.style.animationDuration = `${15 + Math.random() * 20}s`;
             p.style.animationDelay = `${Math.random() * 20}s`;
@@ -2268,11 +3249,11 @@ const Game = (() => {
                 document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
                 document.getElementById(`view-${view}`).classList.add('active');
 
-                if (view === 'collection') { renderCollection(); renderSets(); }
-                if (view === 'atelier') { renderAltar(); renderCraft(); }
+                if (view === 'collection') { renderCollection(); renderSets(); if (collectionSubTab === 'fusion') renderAltar(); if (collectionSubTab === 'codex') renderCodex(); }
                 if (view === 'shop') renderShop();
                 if (view === 'arcade') renderArcade();
                 if (view === 'stats') renderStats();
+                if (view === 'battlepass') { renderBattlePass(); renderEventBanner(); renderWeeklyBanner(); renderQuests(); }
             });
         });
 
@@ -2285,45 +3266,262 @@ const Game = (() => {
                 btn.classList.add('active');
                 document.getElementById('collection-subtab-cards').classList.toggle('hidden', collectionSubTab !== 'cards');
                 document.getElementById('collection-subtab-sets').classList.toggle('hidden', collectionSubTab !== 'sets');
+                document.getElementById('collection-subtab-codex').classList.toggle('hidden', collectionSubTab !== 'codex');
+                document.getElementById('collection-subtab-fusion').classList.toggle('hidden', collectionSubTab !== 'fusion');
                 if (collectionSubTab === 'sets') renderSets();
+                if (collectionSubTab === 'codex') renderCodex();
+                if (collectionSubTab === 'fusion') renderAltar();
             });
         });
 
-        // Atelier sub-tabs
-        document.querySelectorAll('#atelier-subtabs .sub-tab-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                AudioEngine.click();
-                atelierSubTab = btn.dataset.subtab;
-                document.querySelectorAll('#atelier-subtabs .sub-tab-btn').forEach(b => b.classList.remove('active'));
-                btn.classList.add('active');
-                document.getElementById('atelier-subtab-fusion').classList.toggle('hidden', atelierSubTab !== 'fusion');
-                document.getElementById('atelier-subtab-forge').classList.toggle('hidden', atelierSubTab !== 'forge');
-                if (atelierSubTab === 'forge') renderCraft();
-                if (atelierSubTab === 'fusion') renderAltar();
-            });
+    }
+
+    // ---- Onboarding / Welcome ----
+    function isNewPlayer() {
+        return state.totalPacksOpened === 0 && Object.keys(state.collection).length === 0;
+    }
+
+    function showWelcomeIfNew() {
+        if (!isNewPlayer()) return;
+        if (localStorage.getItem('kami_yokai_welcomed')) return;
+
+        const modal = document.createElement('div');
+        modal.id = 'welcome-modal';
+        modal.innerHTML = `
+            <div class="modal-backdrop"></div>
+            <div class="modal-content welcome-content">
+                <div class="welcome-header">
+                    <div class="welcome-kanji">神</div>
+                    <h2>Bienvenu, Collectionneur</h2>
+                    <div class="welcome-kanji">妖</div>
+                </div>
+                <p class="welcome-subtitle">Les esprits du folklore japonais t'attendent.</p>
+                <div class="welcome-steps">
+                    <div class="welcome-step">
+                        <div class="welcome-step-icon">🎴</div>
+                        <div class="welcome-step-text">
+                            <strong>Ouvre des reliquaires</strong>
+                            <span>Tu as <b>1 pack gratuit</b> et <b>300◈</b> pour commencer. Chaque pack contient 4 esprits aléatoires.</span>
+                        </div>
+                    </div>
+                    <div class="welcome-step">
+                        <div class="welcome-step-icon">📖</div>
+                        <div class="welcome-step-text">
+                            <strong>Collectionne les 64 esprits</strong>
+                            <span>Kami, yokai, tsukumogami et yūrei n'attendent que toi. Complète des sets pour débloquer des bonus.</span>
+                        </div>
+                    </div>
+                    <div class="welcome-step">
+                        <div class="welcome-step-icon">◈</div>
+                        <div class="welcome-step-text">
+                            <strong>Gagne des orbes spirituelles</strong>
+                            <span>Quotidiennement, en jouant aux mini-jeux, ou en complétant des quêtes. 100% gratuit, jamais d'achat.</span>
+                        </div>
+                    </div>
+                </div>
+                <button class="btn-primary welcome-start" id="welcome-start">Commencer l'invocation →</button>
+            </div>
+        `;
+        document.body.appendChild(modal);
+
+        modal.querySelector('#welcome-start').addEventListener('click', () => {
+            AudioEngine.milestone();
+            localStorage.setItem('kami_yokai_welcomed', '1');
+            modal.remove();
+            // Pulse the free pack button to guide the player
+            const freeBtn = document.getElementById('btn-free-pack');
+            if (freeBtn) {
+                freeBtn.classList.add('pulse-guide');
+                setTimeout(() => freeBtn.classList.remove('pulse-guide'), 5000);
+            }
         });
+
+        modal.querySelector('.modal-backdrop').addEventListener('click', () => {
+            localStorage.setItem('kami_yokai_welcomed', '1');
+            modal.remove();
+        });
+    }
+
+    // ---- Process pending pack queue ----
+    function processPackQueue() {
+        if (pendingPackQueue.length > 0 && !isOpening) {
+            const nextPack = pendingPackQueue.shift();
+            setTimeout(() => showPackOpening(nextPack), 300);
+        }
+    }
+
+    // ---- Post-first-pack guidance ----
+    function showPostFirstPackGuidance() {
+        if (state.totalPacksOpened !== 1) return;
+        if (localStorage.getItem('kami_yokai_post_first_pack')) return;
+        localStorage.setItem('kami_yokai_post_first_pack', '1');
+
+        setTimeout(() => {
+            toast('📖 Découvre ta collection dans l\'onglet Collection !', 'gold');
+            setTimeout(() => {
+                toast('📜 Gagne des ◈ dans Progression et l\'Arcade !', 'gold');
+            }, 3500);
+        }, 800);
+    }
+
+    // ---- Contextual Help ----
+    const HELP_CONTENT = {
+        shop: {
+            title: '📦 Boutique',
+            html: `
+                <p><strong>Le Sanctuaire des Esprits</strong> — ici tu ouvres des reliquaires pour invoquer des esprits.</p>
+                <ul>
+                    <li><strong>Pack Gratuit</strong> : 1 pack offert toutes les 24h (max 1 cumulé). Commence par là !</li>
+                    <li><strong>Offrande Quotidienne</strong> : +30◈ chaque jour, avec bonus de série.</li>
+                    <li><strong>Reliquaires payants</strong> : achète avec tes ◈. Plus cher = meilleures garanties.</li>
+                </ul>
+                <p style="color:var(--text-dim);font-size:12px;">Pour gagner des ◈, visite l'onglet <strong>Progression</strong> (quêtes, défis, pass) et l' <strong>Arcade</strong> (mini-jeux).</p>
+            `,
+        },
+        collection: {
+            title: '📖 Collection',
+            html: `
+                <p><strong>Le Grimoire des Esprits</strong> — toutes les cartes que tu as invoquées.</p>
+                <ul>
+                    <li><strong>Cartes</strong> : ta collection. Clique sur une carte pour voir ses détails.</li>
+                    <li><strong>Sets</strong> : groupes de cartes à compléter pour débloquer des bonus.</li>
+                    <li><strong>Codex</strong> : le folklore japonais derrière chaque esprit.</li>
+                    <li><strong>Fusion</strong> : combine 5 cartes identiques pour en obtenir une de rareté supérieure.</li>
+                </ul>
+            `,
+        },
+        battlepass: {
+            title: '📜 Progression',
+            html: `
+                <p><strong>Ta Progression</strong> — gagne des récompenses en jouant régulièrement.</p>
+                <ul>
+                    <li><strong>Passe Saisonnière</strong> : 30 paliers de récompenses à débloquer avec l'XP.</li>
+                    <li><strong>Quêtes Quotidiennes</strong> : 3 défis qui se renouvellent chaque jour.</li>
+                    <li><strong>Quêtes Hebdomadaires</strong> : défis plus longs, meilleures récompenses.</li>
+                    <li><strong>Défi Hebdo</strong> : un thème rotatif avec une récompense bonus.</li>
+                    <li><strong>Événements</strong> : récompenses exclusives pendant les fêtes japonaises.</li>
+                </ul>
+            `,
+        },
+        arcade: {
+            title: '🎮 Arcade',
+            html: `
+                <p><strong>L'Arcade des Matsuri</strong> — gagne des ◈ en jouant aux jeux traditionnels japonais.</p>
+                <ul>
+                    <li><strong>Menko</strong> : retourne les cartes de l'adversaire. Rapide et simple.</li>
+                    <li><strong>Kingyo Sukui</strong> : attrape les poissons rouges à l'épuisette. Teste ton adresse.</li>
+                    <li><strong>Daruma Otoshi</strong> : extrait les pièces du daruma sans le faire tomber. Timing précis.</li>
+                </ul>
+                <p style="color:var(--text-dim);font-size:12px;">Limite : 40◈ par jeu et par jour (120◈ max/jour).</p>
+            `,
+        },
+        stats: {
+            title: '👤 Profil',
+            html: `
+                <p><strong>Ton Profil de Collectionneur</strong> — statistiques, niveau et succès.</p>
+                <ul>
+                    <li><strong>Niveau & Série</strong> : ton niveau de collectionneur et ta série de connexions.</li>
+                    <li><strong>Statistiques</strong> : packs ouverts, taux de drop réel, temps de jeu.</li>
+                    <li><strong>Succès</strong> : défis à débloquer en jouant.</li>
+                    <li><strong>Sauvegarde</strong> : exporte/importe ta collection, gère tes backups.</li>
+                </ul>
+            `,
+        },
+    };
+
+    function showHelp(view) {
+        const content = HELP_CONTENT[view] || HELP_CONTENT.shop;
+        let modal = document.getElementById('help-modal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'help-modal';
+            modal.className = 'hidden';
+            modal.innerHTML = `
+                <div class="modal-backdrop"></div>
+                <div class="modal-content" style="flex-direction:column;max-width:480px;">
+                    <button class="modal-close" id="help-close">✕</button>
+                    <div id="help-body"></div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+            modal.querySelector('.modal-backdrop').addEventListener('click', () => modal.classList.add('hidden'));
+            modal.querySelector('#help-close').addEventListener('click', () => modal.classList.add('hidden'));
+        }
+        const body = modal.querySelector('#help-body');
+        body.innerHTML = `
+            <h3 style="font-family:var(--font-jp);color:var(--accent-gold);margin-bottom:16px;text-align:center;">${content.title}</h3>
+            <div style="color:var(--text-secondary);font-size:14px;line-height:1.8;">${content.html}</div>
+        `;
+        modal.classList.remove('hidden');
     }
 
     // ---- Init ----
     function init() {
-        load();
-        regenStamina();
-        MiniGames.init();
-        initParticles();
-        initNav();
-        renderAll();
-        checkSetCompletion();
-        startStaminaTimer();
-        startPlayTimeTracking();
-
+        // --- Wire header buttons FIRST so they always work ---
         document.getElementById('btn-reset').addEventListener('click', reset);
-        document.getElementById('btn-odds').addEventListener('click', () => {
+        document.getElementById('btn-help').addEventListener('click', () => {
             AudioEngine.click();
-            showOddsModal();
+            showHelp(currentView);
+        });
+        document.getElementById('btn-mute').addEventListener('click', () => {
+            const enabled = AudioEngine.toggle();
+            const btn = document.getElementById('btn-mute');
+            btn.textContent = enabled ? '🔊' : '🔇';
+            btn.title = enabled ? 'Couper le son' : 'Activer le son';
+            localStorage.setItem('kami_yokai_muted', enabled ? '0' : '1');
+            if (enabled) AudioEngine.click();
         });
         document.getElementById('btn-save').addEventListener('click', () => {
             AudioEngine.click();
             exportSave();
+        });
+        // Restore mute state
+        if (localStorage.getItem('kami_yokai_muted') === '1') {
+            AudioEngine.toggle();
+            document.getElementById('btn-mute').textContent = '🔇';
+            document.getElementById('btn-mute').title = 'Activer le son';
+        }
+        // Escape key closes all modals
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                document.querySelectorAll('#card-modal, #odds-modal, #help-modal, #save-modal, #reset-modal, #confirm-modal, #welcome-modal').forEach(m => {
+                    m.classList.add('hidden');
+                    if (m.id === 'welcome-modal') m.remove();
+                });
+                const openingSkip = document.getElementById('opening-skip');
+                if (openingSkip && !openingSkip.classList.contains('hidden')) {
+                    openingSkip.click();
+                }
+            }
+        });
+
+        // --- Now load game state and render ---
+        try {
+            load();
+            regenStamina();
+            if (typeof SaveSystem !== 'undefined') {
+                SaveSystem.startAutoSave(() => state, 60000); // Auto-save every minute
+                SaveSystem.setupEmergencySave(() => state);
+                SaveSystem.rotateBackups(state);
+            }
+            MiniGames.init();
+            initSekki();
+            initParticles();
+            initNav();
+            renderAll();
+            checkSetCompletion();
+            startStaminaTimer();
+            startPlayTimeTracking();
+            showWelcomeIfNew();
+        } catch (e) {
+            console.error('Init error:', e);
+            // Continue wiring remaining buttons even if render fails
+        }
+
+        // --- Wire remaining buttons (outside try so they always work) ---
+        document.getElementById('btn-odds').addEventListener('click', () => {
+            AudioEngine.click();
+            showOddsModal();
         });
         document.getElementById('modal-close').addEventListener('click', () => {
             AudioEngine.click();
@@ -2343,7 +3541,7 @@ const Game = (() => {
         document.addEventListener('click', () => AudioEngine.click(), { once: true });
     }
 
-    return { init, addCurrency, trackMinigame };
+    return { init, addCurrency, trackMinigame, getState: () => state };
 })();
 
 window.Game = Game;

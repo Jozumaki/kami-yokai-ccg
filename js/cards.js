@@ -490,56 +490,56 @@ const SEASONAL_PACKS = [
     {
         id: 'shogatsu', name: 'Fukubukuro du Nouvel An', nameJp: '福袋',
         months: [0], desc: 'Le sac surprise du Nouvel An. Les kami de la chance y sont plus nombreux.',
-        price: 200, cards: 5, guaranteedRare: true, bonusCurrency: 20,
+        price: 300, cards: 4, guaranteedRare: true, bonusCurrency: 20,
         boostedType: 'kami', boostFactor: 2.0, visualClass: 'premium', seal: '福',
         cardBackMonth: 0,
     },
     {
         id: 'setsubun', name: 'Reliquaire de Setsubun', nameJp: '節分',
         months: [1], desc: '"Oni wa soto, fuku wa uchi !" Les démons se manifestent en masse — et les haricots de la chance avec eux.',
-        price: 200, cards: 5, guaranteedRare: true, bonusCurrency: 20,
+        price: 300, cards: 4, guaranteedRare: true, bonusCurrency: 20,
         boostedCards: ['oni', 'shuten-doji'], boostFactor: 3.0, visualClass: 'standard', seal: '豆',
         cardBackMonth: 1,
     },
     {
         id: 'hanami', name: 'Reliquaire du Hanami', nameJp: '花見',
         months: [2, 3], desc: 'Sous les cerisiers en fleurs, les esprits printaniers se révèlent. Éphémères comme les sakura.',
-        price: 250, cards: 5, guaranteedRare: true, bonusCurrency: 30,
+        price: 375, cards: 4, guaranteedRare: true, bonusCurrency: 30,
         boostedRarity: 'epic', boostFactor: 1.5, visualClass: 'premium', seal: '桜',
         cardBackMonth: 2,
     },
     {
         id: 'tanabata', name: 'Reliquaire de Tanabata', nameJp: '七夕',
         months: [6], desc: 'La nuit où Orihime et Hikoboshi se retrouvent. Écrivez votre vœu, les étoiles l\'exauceront peut-être.',
-        price: 250, cards: 5, guaranteedRare: true, bonusCurrency: 30,
+        price: 375, cards: 4, guaranteedRare: true, bonusCurrency: 30,
         boostedRarity: 'legendary', boostFactor: 1.8, visualClass: 'premium', seal: '星',
         cardBackMonth: 6,
     },
     {
         id: 'obon', name: 'Reliquaire d\'Obon', nameJp: 'お盆',
         months: [7], desc: 'Le retour des ancêtres. Les yūrei sont particulièrement actifs cette nuit-là...',
-        price: 300, cards: 5, guaranteedRare: true, bonusCurrency: 40,
+        price: 450, cards: 4, guaranteedRare: true, bonusCurrency: 40,
         boostedType: 'yurei', boostFactor: 3.0, visualClass: 'ultimate', seal: '盆',
         cardBackMonth: 7,
     },
     {
         id: 'tsukimi', name: 'Reliquaire du Tsukimi', nameJp: '月見',
         months: [8], desc: 'Contemplation de la pleine lune d\'automne. Tsukuyomi veille, et les probabilités mythiques s\'éveillent.',
-        price: 400, cards: 5, guaranteedRare: true, guaranteedEpic: true, bonusCurrency: 50,
+        price: 600, cards: 4, guaranteedRare: true, guaranteedEpic: true, bonusCurrency: 50,
         boostedRarity: 'mythic', boostFactor: 3.0, visualClass: 'ultimate', seal: '月',
         cardBackMonth: 8,
     },
     {
         id: 'autumn', name: 'Reliquaire des Érables', nameJp: '紅葉',
         months: [9, 10], desc: 'Les momiji rougissent. Les tsukumogami sortent de leur sommeil automnal.',
-        price: 250, cards: 5, guaranteedRare: true, bonusCurrency: 30,
+        price: 375, cards: 4, guaranteedRare: true, bonusCurrency: 30,
         boostedType: 'tsukumogami', boostFactor: 2.5, visualClass: 'premium', seal: '楓',
         cardBackMonth: 9,
     },
     {
         id: 'yearend', name: 'Reliquaire de Fin d\'Année', nameJp: '大晦日',
         months: [11], desc: 'Ōmisoka. On purge l\'ancienne année pour accueillir la nouvelle. Dernière chance de l\'an.',
-        price: 350, cards: 5, guaranteedRare: true, guaranteedEpic: true, bonusCurrency: 50,
+        price: 525, cards: 4, guaranteedRare: true, guaranteedEpic: true, bonusCurrency: 50,
         boostedRarity: 'legendary', boostFactor: 2.0, visualClass: 'ultimate', seal: '年',
         cardBackMonth: 11,
     },
@@ -549,50 +549,75 @@ const SEASONAL_PACKS = [
 const PACKS = [
     {
         id: 'standard', name: 'Reliquaire Standard', nameJp: '標準',
-        desc: 'Un reliquaire scellé contenant 5 esprits. Le choix des néophytes.',
-        price: 100, cards: 5, guaranteedRare: false, bonusCurrency: 0,
+        desc: 'Un reliquaire scellé contenant 4 esprits. Le choix des néophytes.',
+        price: 150, cards: 4, guaranteedRare: false, bonusCurrency: 0,
         visualClass: 'standard', seal: '封',
     },
     {
         id: 'premium', name: 'Reliquaire Précieux', nameJp: '貴重',
-        desc: '5 esprits dont au moins un Rare ou mieux. Pour les collectionneurs avertis.',
-        price: 250, cards: 5, guaranteedRare: true, bonusCurrency: 0,
+        desc: '4 esprits dont au moins un Rare ou mieux. Pour les collectionneurs avertis.',
+        price: 350, cards: 4, guaranteedRare: true, bonusCurrency: 0,
         visualClass: 'premium', seal: '貴',
     },
     {
         id: 'ultimate', name: 'Reliquaire Suprême', nameJp: '最高',
-        desc: '5 esprits dont au moins un Épique ou mieux. Les plus grands esprits y sont scellés.',
-        price: 500, cards: 5, guaranteedRare: true, guaranteedEpic: true, bonusCurrency: 50,
+        desc: '4 esprits dont au moins un Épique ou mieux. Les plus grands esprits y sont scellés.',
+        price: 600, cards: 4, guaranteedRare: true, guaranteedEpic: true, bonusCurrency: 30,
         visualClass: 'ultimate', seal: '極',
     },
 ];
 
 // ===== GAME CONFIG =====
-const DAILY_REWARD = 50;
+const DAILY_REWARD = 30;
 const STARTING_CURRENCY = 300;
-const PITY_LIMIT = 10;
-const STREAK_BONUSES = { 3: 25, 7: 100, 14: 250, 30: 500 };
+const STREAK_BONUSES = { 3: 15, 7: 60, 14: 150, 30: 300 };
 
-// ===== CRAFT SYSTEM =====
-// Disenchant duplicates into dust, craft specific cards with dust
-const DISENCHANT_VALUES = {
-    common: 5, uncommon: 15, rare: 40, epic: 100, legendary: 250, mythic: 600,
+// ===== BALANCE CONFIG (Config D) =====
+// Centralized multipliers for easy balance adjustments.
+// Apply these in game.js when processing rewards/income.
+const BALANCE_CONFIG = {
+    // Income multipliers
+    dailyQuestMult: 0.6,       // Applied to DAILY_QUESTS rewards (already adjusted in data)
+    weeklyQuestMult: 0.6,      // Applied to WEEKLY_QUESTS rewards (already adjusted in data)
+    weeklyChallengeMult: 0.6,  // Applied to weekly theme challenge rewards (already adjusted)
+    streakBonusMult: 0.6,      // Applied to STREAK_BONUSES (already adjusted in data)
+    bpCurrencyMult: 0.6,       // Applied to Battle Pass currency rewards at claim time
+    bpPackChance: 0.5,         // Probability that a BP pack reward actually grants a pack
+    bpFoilChance: 0.6,         // Probability that a BP foil reward is granted
+    eventCurrencyMult: 0.6,    // Applied to limited event currency rewards
+    bonusCurrencyMult: 0.6,    // Applied to pack bonusCurrency
+    levelRewardMult: 0.6,      // Applied to level-up currency rewards
+    milestoneRewardMult: 0.6,  // Applied to milestone rewards
+    // Stamina
+    staminaMax: 1,
+    staminaRegenMs: 24 * 60 * 60 * 1000, // 24 hours
+    // Mini-games
+    minigameDailyCap: 40,      // Per game, per day (was 80)
 };
-const CRAFT_COSTS = {
-    common: 20, uncommon: 60, rare: 160, epic: 400, legendary: 1000, mythic: 2400,
-};
+
+// ===== ADAPTIVE PITY SYSTEM =====
+// Pity thresholds scale with the number of cards in each rarity pool.
+// As new cards are added, pity adjusts automatically to maintain balance.
+function getPityLimits() {
+    const legendaryCount = CARDS.filter(c => c.rarity === 'legendary').length;
+    const mythicCount = CARDS.filter(c => c.rarity === 'mythic').length;
+    return {
+        legendary: 10 + Math.max(0, legendaryCount - 11) * 2,
+        mythic: 30 + Math.max(0, mythicCount - 3) * 10,
+    };
+}
 
 // ===== QUESTS =====
 const DAILY_QUESTS = [
-    { id: 'daily-packs', name: 'Ouverture Ritual', desc: 'Ouvre 3 packs', icon: '📦', target: 3, reward: 50, type: 'packsOpened' },
-    { id: 'daily-minigames', name: 'Esprit Festif', desc: 'Joue 2 mini-jeux', icon: '🎮', target: 2, reward: 40, type: 'minigamesPlayed' },
-    { id: 'daily-daily', name: 'Offrande Assidue', desc: 'Réclame l\'offrande quotidienne', icon: '🎁', target: 1, reward: 20, type: 'dailyClaimed' },
+    { id: 'daily-packs', name: 'Ouverture Ritual', desc: 'Ouvre 3 packs', icon: '📦', target: 3, reward: 30, type: 'packsOpened' },
+    { id: 'daily-minigames', name: 'Esprit Festif', desc: 'Joue 2 mini-jeux', icon: '🎮', target: 2, reward: 25, type: 'minigamesPlayed' },
+    { id: 'daily-daily', name: 'Offrande Assidue', desc: 'Réclame l\'offrande quotidienne', icon: '🎁', target: 1, reward: 12, type: 'dailyClaimed' },
 ];
 
 const WEEKLY_QUESTS = [
-    { id: 'weekly-packs', name: 'Grand Ritual', desc: 'Ouvre 20 packs cette semaine', icon: '📜', target: 20, reward: 300, type: 'packsOpened' },
-    { id: 'weekly-fusion', name: 'Alchimiste', desc: 'Fusionne 3 cartes cette semaine', icon: '⚗️', target: 3, reward: 200, type: 'fusionsDone' },
-    { id: 'weekly-minigames', name: 'Maître des Matsuri', desc: 'Gagne 400◈ aux mini-jeux cette semaine', icon: '🏆', target: 400, reward: 250, type: 'minigameEarnings' },
+    { id: 'weekly-packs', name: 'Grand Ritual', desc: 'Ouvre 20 packs cette semaine', icon: '📜', target: 20, reward: 180, type: 'packsOpened' },
+    { id: 'weekly-fusion', name: 'Alchimiste', desc: 'Fusionne 3 cartes cette semaine', icon: '⚗️', target: 3, reward: 120, type: 'fusionsDone' },
+    { id: 'weekly-minigames', name: 'Maître des Matsuri', desc: 'Gagne 400◈ aux mini-jeux cette semaine', icon: '🏆', target: 400, reward: 150, type: 'minigameEarnings' },
 ];
 
 // ===== ACHIEVEMENTS =====
@@ -610,7 +635,6 @@ const ACHIEVEMENTS = [
     { id: 'collect-all', name: 'Kami Suprême', desc: 'Complète la collection', icon: '🎊', check: (s) => Object.keys(s.collection).length >= CARDS.length },
     { id: 'set-shichifukujin', name: 'Béni des Sept', desc: 'Complète le set Shichifukujin', icon: '🍀', check: (s) => s.completedSets?.includes('shichifukujin') },
     { id: 'fuse-first', name: 'Premier Alchimiste', desc: 'Fusionne ta première carte', icon: '⚗️', check: (s) => s.stats?.fusionsDone >= 1 },
-    { id: 'craft-first', name: 'Forgeron d\'Âmes', desc: 'Forge ta première carte', icon: '🔨', check: (s) => s.stats?.cardsCrafted >= 1 },
     { id: 'minigame-master', name: 'Champion des Matsuri', desc: 'Gagne 1000◈ aux mini-jeux', icon: '🎮', check: (s) => s.stats?.minigameEarnings >= 1000 },
 ];
 
@@ -630,3 +654,310 @@ const MILESTONES = [
     { id: 'legendary-set', name: 'Panthéon Suprême', desc: 'Collectionner tous les Légendaires', check: (s) => CARDS.filter(c => c.rarity === 'legendary').every(c => (s.collection[c.id] || 0) > 0), reward: 800, icon: '🏆' },
     { id: 'completionist', name: 'Kami Suprême', desc: 'Compléter toute la collection', check: (s) => CARDS.every(c => (s.collection[c.id] || 0) > 0), reward: 5000, icon: '🎊' },
 ];
+
+// ===== FOIL CARDS (A) =====
+// Rare holographic variants — purely cosmetic, same gameplay value
+const FOIL_CHANCE = 0.08; // 8% chance per card pulled
+const FOIL_DUST_BONUS = 2; // Foil duplicates give 2x dust when disenchanted
+
+// ===== COLLECTOR LEVELS (B) =====
+// XP curve: level N requires cumulative XP = 50 * N * (N-1)
+// Level 1→2: 100 XP, 2→3: 200 XP, 3→4: 300 XP... (linear per-level cost)
+const XP_SOURCES = {
+    packOpen: 10,       // per pack opened
+    dailyClaim: 5,      // daily reward claimed
+    minigamePlay: 2,    // per mini-game played
+    questComplete: 20,  // per quest claimed
+    fusion: 15,         // per fusion done
+    weeklyChallenge: 50, // weekly themed challenge completed
+};
+
+const LEVEL_MAX = 50;
+
+// Level rewards — every 5 levels gives a reward
+function getLevelReward(level) {
+    if (level % 10 === 0) return { type: 'currency', value: 500, label: '500◈ + Pack Suprême' };
+    if (level % 5 === 0) return { type: 'currency', value: 200, label: '200◈' };
+    return null;
+}
+
+function getXPForLevel(level) {
+    // XP needed to go FROM level TO level+1
+    return 50 * level;
+}
+
+function getTotalXPForLevel(level) {
+    // Cumulative XP needed to REACH level (1-indexed)
+    let total = 0;
+    for (let i = 1; i < level; i++) total += getXPForLevel(i);
+    return total;
+}
+
+// ===== WEEKLY THEMED CHALLENGES (C) =====
+// Rotates based on ISO week number
+const WEEKLY_THEMES = [
+    {
+        id: 'yokai-week', name: 'Semaine du Yōkai', nameJp: '妖週間', icon: '👹',
+        desc: 'Les yōkai sortent de l\'ombre. Taux de drop yōkai doublé !',
+        boostedType: 'yokai', boostFactor: 2.0,
+        challenge: { desc: 'Invoque 5 yōkai différents', type: 'uniqueType', target: 'yokai', count: 5, reward: 180, xp: 50 },
+        color: '#9b59b6',
+    },
+    {
+        id: 'kami-week', name: 'Semaine des Kami', nameJp: '神週間', icon: '⛩️',
+        desc: 'Les divinités descendent sur terre. Taux de drop kami doublé !',
+        boostedType: 'kami', boostFactor: 2.0,
+        challenge: { desc: 'Invoque 5 kami différents', type: 'uniqueType', target: 'kami', count: 5, reward: 180, xp: 50 },
+        color: '#e8a33d',
+    },
+    {
+        id: 'tsukumogami-week', name: 'Semaine des Tsukumogami', nameJp: '付喪神週間', icon: '🏮',
+        desc: 'Les objets centenaires s\'éveillent. Taux de drop tsukumogami doublé !',
+        boostedType: 'tsukumogami', boostFactor: 2.5,
+        challenge: { desc: 'Invoque 3 tsukumogami différents', type: 'uniqueType', target: 'tsukumogami', count: 3, reward: 150, xp: 50 },
+        color: '#4a9e5c',
+    },
+    {
+        id: 'yurei-week', name: 'Semaine des Yūrei', nameJp: '幽霊週間', icon: '👻',
+        desc: 'Le voile entre les mondes s\'amincit. Taux de drop yūrei doublé !',
+        boostedType: 'yurei', boostFactor: 2.5,
+        challenge: { desc: 'Invoque 3 yūrei différents', type: 'uniqueType', target: 'yurei', count: 3, reward: 150, xp: 50 },
+        color: '#4a7ebb',
+    },
+    {
+        id: 'legendary-week', name: 'Semaine des Légendes', nameJp: '伝説週間', icon: '👑',
+        desc: 'Les esprits les plus puissants se manifestent. Chance légendaire +50% !',
+        boostedRarity: 'legendary', boostFactor: 1.5,
+        challenge: { desc: 'Ouvre 10 packs cette semaine', type: 'packsOpened', count: 10, reward: 240, xp: 50 },
+        color: '#e85555',
+    },
+];
+
+function getWeeklyTheme(date = new Date()) {
+    // ISO week number determines the theme
+    const start = new Date(date.getFullYear(), 0, 1);
+    const days = Math.floor((date - start) / (24 * 60 * 60 * 1000));
+    const weekNum = Math.ceil((days + start.getDay() + 1) / 7);
+    return WEEKLY_THEMES[weekNum % WEEKLY_THEMES.length];
+}
+
+// ===== CODEX / BESTIARY (D) =====
+// Extended cultural lore for each card type and notable cards
+const CODEX_TYPE_LORE = {
+    kami: {
+        title: '神 Kami — Les Divinités',
+        intro: 'Les kami sont les esprits ou divinités du shintoïsme. Ils habitent les éléments naturels (vent, pluie, arbres, rivières) et les lieux sacrés. On les honore dans les sanctuaires (jinja) par des offrandes et des prières.',
+        culture: 'Le shintoïsme, religion autochtone du Japon, compte environ 8 millions de kami. Les plus vénérés sont Amaterasu (soleil), Susanoo (tempêtes) et Tsukuyomi (lune).',
+    },
+    yokai: {
+        title: '妖 Yōkai — Les Esprits Étranges',
+        intro: 'Les yōkai sont des entités surnaturelles du folklore japonais — ni tout à fait des dieux, ni tout à fait des démons. Ils vont du farceur inoffensif au terrifiant mangeur d\'hommes.',
+        culture: 'Le Gazu Hyakki Yagyō (画図百鬼夜行) de Toriyama Sekien (1776) est le bestiaire de référence, illustrant des centaines de yōkai. La parade nocturne des cent démons (Hyakki Yagyō) est un thème majeur de l\'art japonais.',
+    },
+    tsukumogami: {
+        title: '付 Tsukumogami — Les Objets Éveillés',
+        intro: 'Un objet qui atteint 100 ans d\'existence peut prendre vie et devenir un tsukumogami. Cette croyance animiste reflète le respect japonais pour les objets du quotidien.',
+        culture: 'La cérémonie du Hari-Kuyō (aiguilles usagées) et le Nikko (poupées) honore les objets longs services. Les tsukumogami peuvent être bienveillants ou rancuniers selon comment on les a traités.',
+    },
+    yurei: {
+        title: '幽 Yūrei — Les Fantômes',
+        intro: 'Les yūrei sont les esprits des morts qui n\'ont pas trouvé le repos. Contrairement aux yōkai, ils étaient autrefois des humains. Leur appearance est codifiée : vêtements blancs, cheveux noirs, pas de pieds.',
+        culture: 'L\'Obon (お盆) en août est la fête où les yūrei retournent visiter leur famille. Les lanternes flottantes (tōrō nagashi) guident leur chemin. Les histoires de fantômes (kaidan) sont un genre littéraire majeur.',
+    },
+};
+
+// Extended lore entries for notable cards (deep cultural context)
+const CODEX_EXTENDED_LORE = {
+    'amaterasu': 'Amaterasu Ōmikami est la divinité suprême du shintoïsme, déesse du soleil et ancêtre de la lignée impériale. Selon le Kojiki, elle se cacha dans une grotte après une dispute avec son frère Susanoo, plongeant le monde dans l\'obscurité. Les autres kami durent user de ruse pour la faire sortir — origine de la danse kagura.',
+    'susanoo': 'Susanoo-no-Mikoto, dieu des tempêtes et des mers, est le frère impulsif d\'Amaterasu. Exilé du ciel pour ses colères, il descendit à Izumo où il tua le serpent à huit têtes Yamata no Orochi. Dans l\'épée trouvée dans la queue du serpent (Kusanagi), réside l\'un des trois trésors sacrés du Japon.',
+    'tsukuyomi': 'Tsukuyomi-no-Mikoto, dieu de la lune, est le troisième enfant sacré d\'Izanagi. Moins présent dans les mythes que ses siblings, il est associé au calendrier et au passage du temps. Sa rencontre avec la déesse de la nourriture Uke Mochi, qu\'il tua dans un accès de dégoût, explique la séparation éternelle du soleil et de la lune.',
+    'kitsune': 'Les kitsune sont les messagers d\'Inari, divinité du riz et de la prospérité. Leur nombre de queues (jusqu\'à neuf) indique leur âge et leur puissance. La cérémonie de Kitsune-no-Yomeiri (mariage du renard) désigne un phenomenon météorologique où le soleil brille pendant la pluie.',
+    'tengu': 'Les tengu sont des guerriers-esprits des montagnes, à la fois redoutés et vénérés. Leur nez long symbolise l\'orgueil — les tengu punissent les moines arrogants. Le plus célèbre, Sōjōbō du mont Kurama, aurait enseigné l\'art de l\'épée au jeune Minamoto no Yoshitsune.',
+    'oni': 'Les oni sont les démons de la mythologie japonaise, généralement représentés avec des cornes, des crocs et une peau rouge ou bleue. Le Setsubun (3 février) leur est consacré : on lance des haricots pour les chasser. Le plus puissant, Shuten-dōji, fut vaincu par Minamoto no Yorimitsu et ses quatre gardiens célestes.',
+    'kappa': 'Le kappa habite les rivières et les étangs. Son plat (sara) rempli d\'eau est la source de sa force — s\'il se vide, le kappa devient inoffensif. Polytechnicien dans les légendes, il connaît la médecine osseuse et enseigne le sumo. En échange de concombres, il peut devenir un allié fidèle.',
+    'tanuki': 'Le tanuki (chien viverrin) est le maître du déguisement. Sa feuille magicque lui permet de se transformer en presque n\'importe quoi. Le tanuki de la province de Kinki (Shigaraki) est célèbre pour ses huit vertus : chapeau (protection), yeux (vigilance), visage (joie), ventre (calme), queue (force), testicules (chance financière — oui, vraiment), lettre de bonne fortune, et sake.',
+    'zashiki-warashi': 'Le zashiki-warashi est un esprit-enfant qui habite les vieilles maisons. Sa présence apporte la prospérité — les familles le nourissent et lui laissent des jouets. Si la famille le maltraite ou s\'en moque, il part et la ruine s\'ensuit. On le décrit avec des cheveux en bol et un visage rouji.',
+    'kamaitachi': 'Le kamaitachi est un yōkai-belette qui voyage en trio lors des rafales de vent. Le premier renverse la victime, le second la lacère avec ses griffes en faucille, le troisième applique une pommade pour calmer la douleur. Ses coups restent inexpliqués — on attribuait jadis aux kamaitachi les coupures mysterieuses.',
+    'gashadokuro': 'Le gashadokuro est un squelette géant formé des os de ceux morts de faim ou en bataille. Il se déplace silencieusement dans l\'obscurité et croque sa victime d\'une seule bouchée. Son nom vient du bruit que font ses os entrechoqués. On dit qu\'il apparaît dans les endroits où le sang a coulé en abondance.',
+    'noppera-bo': 'Le noppera-bō (littéralement "pas de visage") apparaît comme un humain normal jusqu\'à ce qu\'on le regarde de près — son visage est alors totalement lisse, sans yeux ni bouche. Inoffensif mais perturbant, il aime jouer des tours aux voyageurs nocturnes. Il ne faut pas confondre avec le mujina, qui est un blaireau transformé.',
+};
+
+// ===== BATTLE PASS (Free Seasonal Track) =====
+// 30 tiers of rewards, renews each season (3 months)
+// XP earned separately from collector XP — dedicated to pass progression
+const BATTLE_PASS_XP_SOURCES = {
+    packOpen: 20,       // per pack opened
+    dailyClaim: 15,     // daily reward claimed
+    minigamePlay: 5,    // per mini-game played
+    questComplete: 30,  // per quest claimed
+    weeklyChallenge: 100, // weekly themed challenge
+    fusion: 25,         // per fusion
+    eventClaim: 50,     // per event reward claimed
+};
+
+const BATTLE_PASS_MAX_TIER = 30;
+
+// Season definitions — linked to real-world seasons
+const BATTLE_PASS_SEASONS = [
+    { id: 'haru-2026', name: 'Éveil du Printemps', nameJp: '春の目覚め', icon: '🌸', months: [2, 3, 4], color: '#e8a0b4',
+      desc: 'Les sakura s\'épanouissent et les esprits printaniers s\'éveillent.' },
+    { id: 'natsu-2026', name: 'Feux de l\'Été', nameJp: '夏の火', icon: '🎆', months: [5, 6, 7], color: '#4a9e5c',
+      desc: 'Les matsuri battent leur plein. Les Lucioles dansent dans la nuit.' },
+    { id: 'aki-2026', name: 'Récolte d\'Automne', nameJp: '秋の实り', icon: '🍁', months: [8, 9, 10], color: '#b84a2a',
+      desc: 'Les momiji rougissent. Les esprits récoltent les fruits de l\'année.' },
+    { id: 'fuyu-2026', name: 'Nuit d\'Hiver', nameJp: '冬の夜', icon: '❄️', months: [11, 0, 1], color: '#8ab4c9',
+      desc: 'La neige recouvre tout. Les anciens esprits racontent leurs histoires.' },
+];
+
+function getCurrentBattlePassSeason(date = new Date()) {
+    const month = date.getMonth();
+    return BATTLE_PASS_SEASONS.find(s => s.months.includes(month)) || BATTLE_PASS_SEASONS[0];
+}
+
+// 30 tiers of rewards — mix of currency, packs, foil cards, cosmetics
+const BATTLE_PASS_REWARDS = [
+    { tier: 1,  type: 'currency', value: 50,  icon: '◈', label: '50 Orbes' },
+    { tier: 2,  type: 'xp',       value: 100, icon: '⚡', label: '100 XP Collectionneur' },
+    { tier: 3,  type: 'currency', value: 75,  icon: '◈', label: '75 Orbes' },
+    { tier: 4,  type: 'pack',     value: 'standard', icon: '📦', label: 'Pack Standard' },
+    { tier: 5,  type: 'currency', value: 100, icon: '◈', label: '100 Orbes' },
+    { tier: 6,  type: 'currency', value: 80,  icon: '◈', label: '80 Orbes' },
+    { tier: 7,  type: 'currency', value: 100, icon: '◈', label: '100 Orbes' },
+    { tier: 8,  type: 'foil',     value: 'random-common', icon: '🌈', label: 'Foil Commun aléatoire' },
+    { tier: 9,  type: 'currency', value: 125, icon: '◈', label: '125 Orbes' },
+    { tier: 10, type: 'pack',     value: 'premium', icon: '📦', label: 'Pack Précieux' },
+    { tier: 11, type: 'currency', value: 125, icon: '◈', label: '125 Orbes' },
+    { tier: 12, type: 'title',    value: 'esprit-eveille', icon: '🏷️', label: 'Titre : Esprit Éveillé' },
+    { tier: 13, type: 'currency', value: 150, icon: '◈', label: '150 Orbes' },
+    { tier: 14, type: 'currency', value: 150, icon: '◈', label: '150 Orbes' },
+    { tier: 15, type: 'pack',     value: 'premium', icon: '📦', label: 'Pack Précieux' },
+    { tier: 16, type: 'currency', value: 150, icon: '◈', label: '150 Orbes' },
+    { tier: 17, type: 'foil',     value: 'random-uncommon', icon: '🌈', label: 'Foil Inhabituel aléatoire' },
+    { tier: 18, type: 'currency', value: 175, icon: '◈', label: '175 Orbes' },
+    { tier: 19, type: 'xp',       value: 200, icon: '⚡', label: '200 XP Collectionneur' },
+    { tier: 20, type: 'pack',     value: 'ultimate', icon: '📦', label: 'Pack Suprême' },
+    { tier: 21, type: 'currency', value: 200, icon: '◈', label: '200 Orbes' },
+    { tier: 22, type: 'frame',    value: 'sakura', icon: '🖼️', label: 'Cadre : Sakura' },
+    { tier: 23, type: 'currency', value: 200, icon: '◈', label: '200 Orbes' },
+    { tier: 24, type: 'currency', value: 200, icon: '◈', label: '200 Orbes' },
+    { tier: 25, type: 'foil',     value: 'random-rare', icon: '🌈', label: 'Foil Rare aléatoire' },
+    { tier: 26, type: 'currency', value: 250, icon: '◈', label: '250 Orbes' },
+    { tier: 27, type: 'pack',     value: 'ultimate', icon: '📦', label: 'Pack Suprême' },
+    { tier: 28, type: 'currency', value: 300, icon: '◈', label: '300 Orbes' },
+    { tier: 29, type: 'title',    value: 'maitre-saison', icon: '🏷️', label: 'Titre : Maître de la Saison' },
+    { tier: 30, type: 'foil',     value: 'random-epic', icon: '👑', label: '👑 Foil Épique aléatoire' },
+];
+
+// XP required per tier (cumulative)
+function getBattlePassXPForTier(tier) {
+    return tier * 100; // Tier 1 = 100 XP, Tier 2 = 200 XP cumulative, etc.
+}
+
+// ===== LIMITED-TIME EVENTS (FOMO) =====
+// Events run for a fixed period with exclusive rewards and bonuses
+const LIMITED_EVENTS = [
+    {
+        id: 'hyakki-yagyo',
+        name: 'La Nuit des Cent Démons',
+        nameJp: '百鬼夜行',
+        icon: '👹',
+        desc: 'Une nuit par an, tous les yōkai défilent dans les rues. Taux de drop yōkai triplé et carte exclusive à gagner !',
+        // Event runs for 7 days, starting on a specific date each year
+        startMonth: 7, startDay: 14, // August 14
+        durationDays: 7,
+        color: '#9b59b6',
+        bonuses: { boostedType: 'yokai', boostFactor: 3.0 },
+        rewards: [
+            { id: 'hyakki-currency', type: 'currency', value: 200, icon: '◈', label: '200 Orbes', xpRequired: 0 },
+            { id: 'hyakki-pack', type: 'pack', value: 'premium', icon: '📦', label: 'Pack Précieux', xpRequired: 100 },
+            { id: 'hyakki-foil', type: 'foil', value: 'random-rare', icon: '🌈', label: 'Foil Rare garanti', xpRequired: 250 },
+            { id: 'hyakki-title', type: 'title', value: 'marcheur-nuit', icon: '🏷️', label: 'Titre : Marcheur de Nuit', xpRequired: 500 },
+        ],
+    },
+    {
+        id: 'tsukimi-festival',
+        name: 'Festival de la Lune',
+        nameJp: '月見祭',
+        icon: '🌕',
+        desc: 'La pleine lune d\'automne éclaire le monde des esprits. Chance mythique doublée pendant le festival !',
+        startMonth: 8, startDay: 15, // September 15
+        durationDays: 5,
+        color: '#e8d5a3',
+        bonuses: { boostedRarity: 'mythic', boostFactor: 2.0 },
+        rewards: [
+            { id: 'tsukimi-currency', type: 'currency', value: 150, icon: '◈', label: '150 Orbes', xpRequired: 0 },
+            { id: 'tsukimi-currency2', type: 'currency', value: 150, icon: '◈', label: '150 Orbes', xpRequired: 80 },
+            { id: 'tsukimi-pack', type: 'pack', value: 'ultimate', icon: '📦', label: 'Pack Suprême', xpRequired: 200 },
+            { id: 'tsukimi-frame', type: 'frame', value: 'moon', icon: '🖼️', label: 'Cadre :Clair de Lune', xpRequired: 400 },
+        ],
+    },
+    {
+        id: 'setsuvun-oni',
+        name: 'Setsubun — Chasse aux Oni',
+        nameJp: '節分の鬼',
+        icon: '😈',
+        desc: '"Oni wa soto, fuku wa uchi !" Les démons envahissent le sanctuaire. Drop oni garantie dans chaque pack !',
+        startMonth: 1, startDay: 2, // February 2
+        durationDays: 5,
+        color: '#e85555',
+        bonuses: { boostedCards: ['oni', 'shuten-doji'], boostFactor: 5.0 },
+        rewards: [
+            { id: 'setsubun-currency', type: 'currency', value: 100, icon: '◈', label: '100 Orbes', xpRequired: 0 },
+            { id: 'setsubun-pack', type: 'pack', value: 'standard', icon: '📦', label: 'Pack Standard', xpRequired: 50 },
+            { id: 'setsubun-foil', type: 'foil', value: 'oni', icon: '🌈', label: 'Foil Oni garanti', xpRequired: 150 },
+            { id: 'setsubun-title', type: 'title', value: 'chasseur-oni', icon: '🏷️', label: 'Titre : Chasseur d\'Oni', xpRequired: 300 },
+        ],
+    },
+    {
+        id: 'tanabata-wishes',
+        name: 'Tanabata — Nuit des Vœux',
+        nameJp: '七夕の願い',
+        icon: '🎋',
+        desc: 'Orihime et Hikoboshi se retrouvent. Les étoiles exaucent les vœux — chance légendaire boostée !',
+        startMonth: 6, startDay: 7, // July 7
+        durationDays: 3,
+        color: '#4a7ebb',
+        bonuses: { boostedRarity: 'legendary', boostFactor: 2.5 },
+        rewards: [
+            { id: 'tanabata-currency', type: 'currency', value: 200, icon: '◈', label: '200 Orbes', xpRequired: 0 },
+            { id: 'tanabata-pack', type: 'pack', value: 'premium', icon: '📦', label: 'Pack Précieux', xpRequired: 100 },
+            { id: 'tanabata-foil', type: 'foil', value: 'random-legendary', icon: '👑', label: 'Foil Légendaire !', xpRequired: 300 },
+        ],
+    },
+];
+
+// Check if an event is currently active
+function getActiveEvent(date = new Date()) {
+    for (const event of LIMITED_EVENTS) {
+        const start = new Date(date.getFullYear(), event.startMonth, event.startDay);
+        const end = new Date(start.getTime() + event.durationDays * 24 * 60 * 60 * 1000);
+        if (date >= start && date < end) {
+            const daysLeft = Math.ceil((end - date) / (24 * 60 * 60 * 1000));
+            return { ...event, daysLeft, endDate: end };
+        }
+    }
+    return null;
+}
+
+// Get next upcoming event
+function getNextEvent(date = new Date()) {
+    let nearest = null;
+    let nearestDate = null;
+
+    for (const event of LIMITED_EVENTS) {
+        let start = new Date(date.getFullYear(), event.startMonth, event.startDay);
+        if (start <= date) {
+            start = new Date(date.getFullYear() + 1, event.startMonth, event.startDay);
+        }
+        if (!nearestDate || start < nearestDate) {
+            nearestDate = start;
+            nearest = event;
+        }
+    }
+
+    if (nearest && nearestDate) {
+        const daysUntil = Math.ceil((nearestDate - date) / (24 * 60 * 60 * 1000));
+        return { ...nearest, daysUntil, startDate: nearestDate };
+    }
+    return null;
+}
