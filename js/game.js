@@ -1200,6 +1200,8 @@ const Game = (() => {
     }
 
     // ---- Pack opening flow ----
+    let pendingPackQueue = [];
+
     function buyPack(packId, isSeasonal = false) {
         if (isOpening) return;
         const source = isSeasonal ? SEASONAL_PACKS : PACKS;
@@ -1222,6 +1224,12 @@ const Game = (() => {
     }
 
     function showPackOpening(pack) {
+        // If already opening, queue this pack for later
+        if (isOpening) {
+            pendingPackQueue.push(pack);
+            toast(`📦 Pack en file d'attente (${pendingPackQueue.length})`, 'gold');
+            return;
+        }
         isOpening = true;
 
         // Quick open mode: skip animation, go straight to reveal
@@ -1419,6 +1427,7 @@ const Game = (() => {
                 bumpCurrency();
             }
             showPostFirstPackGuidance();
+            processPackQueue();
         };
     }
 
@@ -1557,6 +1566,7 @@ const Game = (() => {
                 bumpCurrency();
             }
             showPostFirstPackGuidance();
+            processPackQueue();
         };
     }
 
@@ -3419,6 +3429,14 @@ const Game = (() => {
             localStorage.setItem('kami_yokai_welcomed', '1');
             modal.remove();
         });
+    }
+
+    // ---- Process pending pack queue ----
+    function processPackQueue() {
+        if (pendingPackQueue.length > 0 && !isOpening) {
+            const nextPack = pendingPackQueue.shift();
+            setTimeout(() => showPackOpening(nextPack), 300);
+        }
     }
 
     // ---- Post-first-pack guidance ----

@@ -905,9 +905,6 @@ const LIMITED_EVENTS = [
 
 // Check if an event is currently active
 function getActiveEvent(date = new Date()) {
-    const month = date.getMonth();
-    const day = date.getDate();
-
     for (const event of LIMITED_EVENTS) {
         const start = new Date(date.getFullYear(), event.startMonth, event.startDay);
         const end = new Date(start.getTime() + event.durationDays * 24 * 60 * 60 * 1000);
