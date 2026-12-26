@@ -57,6 +57,19 @@ const Game = (() => {
             claimed: false,    // whether reward has been claimed
         },
         codexRead: [],         // card IDs whose codex entry has been read
+        // Battle Pass & Limited Events
+        battlePass: {          // seasonal battle pass progress
+            seasonId: null,    // current season identifier
+            xp: 0,             // BP XP for current season
+            claimedTiers: [],  // tiers whose rewards have been claimed
+        },
+        eventData: {           // limited-time event progress
+            eventId: null,     // current active event ID
+            xp: 0,             // event-specific XP
+            claimedRewards: [], // reward IDs claimed for this event
+        },
+        titles: [],            // unlocked titles
+        frames: [],            // unlocked card frames
         questProgress: {          // today's progress counters
             date: null,
             packsOpened: 0,
@@ -114,6 +127,10 @@ const Game = (() => {
                 state.claimedLevelRewards = state.claimedLevelRewards || [];
                 state.weeklyChallenge = state.weeklyChallenge || { weekId: null, progress: 0, claimed: false };
                 state.codexRead = state.codexRead || [];
+                state.battlePass = state.battlePass || { seasonId: null, xp: 0, claimedTiers: [] };
+                state.eventData = state.eventData || { eventId: null, xp: 0, claimedRewards: [] };
+                state.titles = state.titles || [];
+                state.frames = state.frames || [];
                 if (!state.stats.firstPlayed) state.stats.firstPlayed = Date.now();
             } else {
                 state.stats.firstPlayed = Date.now();
@@ -192,6 +209,10 @@ const Game = (() => {
             claimedLevelRewards: [],
             weeklyChallenge: { weekId: null, progress: 0, claimed: false },
             codexRead: [],
+            battlePass: { seasonId: null, xp: 0, claimedTiers: [] },
+            eventData: { eventId: null, xp: 0, claimedRewards: [] },
+            titles: [],
+            frames: [],
             questProgress: { date: null, packsOpened: 0, minigamesPlayed: 0, dailyClaimed: 0, fusionsDone: 0, minigameEarnings: 0 },
             weeklyProgress: { weekStart: null, packsOpened: 0, fusionsDone: 0, minigameEarnings: 0 },
         };
@@ -552,6 +573,8 @@ const Game = (() => {
         state.currency += prog.theme.challenge.reward;
         state.stats.totalEarned += prog.theme.challenge.reward;
         addXP(prog.theme.challenge.xp, 'weeklyChallenge');
+        addBattlePassXP(BATTLE_PASS_XP_SOURCES.weeklyChallenge);
+        addEventXP(50);
         save();
         AudioEngine.milestone();
         toast(`🏆 Défi hebdo complété ! +${prog.theme.challenge.reward}◈`, 'gold');
@@ -573,6 +596,186 @@ const Game = (() => {
             total: CARDS.length,
             percent: Math.round((state.codexRead.length / CARDS.length) * 100),
         };
+    }
+
+    // ===== BATTLE PASS =====
+    function checkBattlePassSeason() {
+        const season = getCurrentBattlePassSeason();
+        if (state.battlePass.seasonId !== season.id) {
+            // New season — reset progress
+            state.battlePass = { seasonId: season.id, xp: 0, claimedTiers: [] };
+            save();
+        }
+        return season;
+    }
+
+    function addBattlePassXP(amount) {
+        if (amount <= 0) return;
+        checkBattlePassSeason();
+        state.battlePass.xp += amount;
+        save();
+    }
+
+    function getBattlePassProgress() {
+        const season = checkBattlePassSeason();
+        const xp = state.battlePass.xp;
+        const currentTier = Math.min(BATTLE_PASS_MAX_TIER, Math.floor(xp / 100));
+        const xpInTier = xp % 100;
+        return {
+            season,
+            xp,
+            currentTier,
+            xpInTier,
+            xpForNext: 100,
+            percent: xpInTier,
+            maxTier: BATTLE_PASS_MAX_TIER,
+        };
+    }
+
+    function claimBattlePassReward(tier) {
+        const prog = getBattlePassProgress();
+        if (tier > prog.currentTier) return false;
+        if (state.battlePass.claimedTiers.includes(tier)) return false;
+
+        const reward = BATTLE_PASS_REWARDS.find(r => r.tier === tier);
+        if (!reward) return false;
+
+        state.battlePass.claimedTiers.push(tier);
+        applyReward(reward);
+        addBattlePassXP(BATTLE_PASS_XP_SOURCES.eventClaim);
+        save();
+        AudioEngine.milestone();
+        toast(`🎁 Passe saison : ${reward.label}`, 'gold');
+        renderAll();
+        return true;
+    }
+
+    function claimAllBattlePassRewards() {
+        const prog = getBattlePassProgress();
+        let count = 0;
+        for (let t = 1; t <= prog.currentTier; t++) {
+            if (!state.battlePass.claimedTiers.includes(t)) {
+                const reward = BATTLE_PASS_REWARDS.find(r => r.tier === t);
+                if (reward) {
+                    state.battlePass.claimedTiers.push(t);
+                    applyReward(reward);
+                    count++;
+                }
+            }
+        }
+        if (count > 0) {
+            save();
+            AudioEngine.milestone();
+            toast(`🎁 ${count} récompense${count > 1 ? 's' : ''} réclamée${count > 1 ? 's' : ''} !`, 'gold');
+            renderAll();
+        }
+        return count;
+    }
+
+    // ===== SHARED REWARD APPLICATION =====
+    function applyReward(reward) {
+        switch (reward.type) {
+            case 'currency':
+                state.currency += reward.value;
+                state.stats.totalEarned += reward.value;
+                break;
+            case 'dust':
+                state.dust += reward.value;
+                break;
+            case 'xp':
+                addXP(reward.value);
+                break;
+            case 'pack':
+                // Grant a free pack opening
+                const pack = PACKS.find(p => p.id === reward.value);
+                if (pack) {
+                    setTimeout(() => showPackOpening({ ...pack, name: 'Cadeau — ' + pack.name, isFree: true }), 500);
+                }
+                break;
+            case 'foil':
+                grantFoilCard(reward.value);
+                break;
+            case 'title':
+                if (!state.titles.includes(reward.value)) {
+                    state.titles.push(reward.value);
+                }
+                break;
+            case 'frame':
+                if (!state.frames.includes(reward.value)) {
+                    state.frames.push(reward.value);
+                }
+                break;
+        }
+    }
+
+    function grantFoilCard(value) {
+        let pool;
+        if (value === 'random-common') pool = cardsByRarity('common');
+        else if (value === 'random-uncommon') pool = cardsByRarity('uncommon');
+        else if (value === 'random-rare') pool = cardsByRarity('rare');
+        else if (value === 'random-epic') pool = cardsByRarity('epic');
+        else if (value === 'random-legendary') pool = cardsByRarity('legendary');
+        else pool = CARDS.filter(c => c.id === value);
+
+        if (pool.length > 0) {
+            const card = pool[Math.floor(Math.random() * pool.length)];
+            addFoilCard(card.id);
+            toast(`🌈 Foil obtenu : ${card.name} !`, 'gold');
+        }
+    }
+
+    // ===== LIMITED-TIME EVENTS =====
+    function checkActiveEvent() {
+        const event = getActiveEvent();
+        if (event) {
+            if (state.eventData.eventId !== event.id) {
+                // New event started — reset event progress
+                state.eventData = { eventId: event.id, xp: 0, claimedRewards: [] };
+                save();
+            }
+        } else if (state.eventData.eventId !== null) {
+            // Event ended
+            state.eventData = { eventId: null, xp: 0, claimedRewards: [] };
+            save();
+        }
+        return event;
+    }
+
+    function addEventXP(amount) {
+        const event = checkActiveEvent();
+        if (!event) return;
+        state.eventData.xp += amount;
+        save();
+    }
+
+    function getEventProgress() {
+        const event = checkActiveEvent();
+        if (!event) return null;
+        return {
+            event,
+            xp: state.eventData.xp,
+            claimedRewards: state.eventData.claimedRewards,
+            daysLeft: event.daysLeft,
+        };
+    }
+
+    function claimEventReward(rewardId) {
+        const prog = getEventProgress();
+        if (!prog) return false;
+        if (prog.claimedRewards.includes(rewardId)) return false;
+
+        const reward = prog.event.rewards.find(r => r.id === rewardId);
+        if (!reward) return false;
+        if (prog.xp < reward.xpRequired) return false;
+
+        state.eventData.claimedRewards.push(rewardId);
+        applyReward(reward);
+        addBattlePassXP(BATTLE_PASS_XP_SOURCES.eventClaim);
+        save();
+        AudioEngine.milestone();
+        toast(`🎁 Événement : ${reward.label}`, 'gold');
+        renderAll();
+        return true;
     }
 
     // ---- Quest helpers ----
@@ -641,6 +844,8 @@ const Game = (() => {
         state.currency += quest.reward;
         state.stats.totalEarned += quest.reward;
         addXP(XP_SOURCES.questComplete);
+        addBattlePassXP(BATTLE_PASS_XP_SOURCES.questComplete);
+        addEventXP(30);
         save();
         updateCurrencyDisplay();
         bumpCurrency();
@@ -797,8 +1002,9 @@ const Game = (() => {
     function rollCard(guaranteedMin = null, pack = null) {
         let rarityId;
 
-        // Combine pack boost with weekly theme boost
+        // Combine pack boost + weekly theme boost + event boost
         const weeklyTheme = getWeeklyTheme();
+        const activeEvent = getActiveEvent();
         let rarityBoost = null;
         let typeBoost = null;
         let boostFactor = 1;
@@ -810,6 +1016,10 @@ const Game = (() => {
         if (weeklyTheme.boostedRarity) {
             rarityBoost = weeklyTheme.boostedRarity;
             boostFactor = Math.max(boostFactor, weeklyTheme.boostFactor || 1);
+        }
+        if (activeEvent && activeEvent.bonuses && activeEvent.bonuses.boostedRarity) {
+            rarityBoost = activeEvent.bonuses.boostedRarity;
+            boostFactor = Math.max(boostFactor, activeEvent.bonuses.boostFactor || 1);
         }
 
         if (guaranteedMin) {
@@ -829,19 +1039,21 @@ const Game = (() => {
             rarityId = rollRarity();
         }
 
-        // Card/type boost: pack boost + weekly theme boost
-        const boostedType = (pack && pack.boostedType) || weeklyTheme.boostedType;
-        const boostedCards = pack && pack.boostedCards;
+        // Card/type boost: pack + weekly + event
+        const boostedType = (pack && pack.boostedType) || weeklyTheme.boostedType || (activeEvent && activeEvent.bonuses && activeEvent.bonuses.boostedType);
+        const boostedCards = (pack && pack.boostedCards) || (activeEvent && activeEvent.bonuses && activeEvent.bonuses.boostedCards);
         const typeFactor = Math.max(
             (pack && pack.boostedType) ? (pack.boostFactor || 1) : 0,
-            weeklyTheme.boostedType ? (weeklyTheme.boostFactor || 1) : 0
+            weeklyTheme.boostedType ? (weeklyTheme.boostFactor || 1) : 0,
+            (activeEvent && activeEvent.bonuses && activeEvent.bonuses.boostedType) ? (activeEvent.bonuses.boostFactor || 1) : 0,
+            (activeEvent && activeEvent.bonuses && activeEvent.bonuses.boostedCards) ? (activeEvent.bonuses.boostFactor || 1) : 0
         );
 
         if (boostedType || boostedCards) {
             let pool = cardsByRarity(rarityId);
             if (boostedCards && boostedCards.length > 0) {
                 const boosted = pool.filter(c => boostedCards.includes(c.id));
-                if (boosted.length > 0 && Math.random() < Math.min(0.25, 0.08 * (pack.boostFactor || 1))) {
+                if (boosted.length > 0 && Math.random() < Math.min(0.25, 0.08 * typeFactor)) {
                     return boosted[Math.floor(Math.random() * boosted.length)];
                 }
             }
@@ -1018,6 +1230,8 @@ const Game = (() => {
             state.totalPacksOpened++;
             trackQuest('packsOpened', 1);
             addXP(XP_SOURCES.packOpen);
+            addBattlePassXP(BATTLE_PASS_XP_SOURCES.packOpen);
+            addEventXP(20);
             if (pack.bonusCurrency) state.currency += pack.bonusCurrency;
             // Track rarity pulls and foil cards
             cards.forEach((c, i) => {
@@ -1074,6 +1288,8 @@ const Game = (() => {
                 state.totalPacksOpened++;
                 trackQuest('packsOpened', 1);
                 addXP(XP_SOURCES.packOpen);
+                addBattlePassXP(BATTLE_PASS_XP_SOURCES.packOpen);
+                addEventXP(20);
                 if (pack.bonusCurrency) state.currency += pack.bonusCurrency;
                 cards.forEach((c, i) => {
                     if (c.rarity === 'legendary') state.stats.legendaryPulled++;
@@ -1402,6 +1618,8 @@ const Game = (() => {
         state.stats.fusionsDone++;
         trackQuest('fusionsDone', 1);
         addXP(XP_SOURCES.fusion);
+        addBattlePassXP(BATTLE_PASS_XP_SOURCES.fusion);
+        addEventXP(25);
 
         const newCard = rollCardOfRarity(nextRarity);
         const isNew = ownedCount(newCard.id) === 0 && !state.seenCards.includes(newCard.id);
@@ -1506,6 +1724,8 @@ const Game = (() => {
         state.stats.totalEarned += reward;
         trackQuest('dailyClaimed', 1);
         addXP(XP_SOURCES.dailyClaim);
+        addBattlePassXP(BATTLE_PASS_XP_SOURCES.dailyClaim);
+        addEventXP(15);
         save();
         updateCurrencyDisplay();
         bumpCurrency();
@@ -1676,6 +1896,7 @@ const Game = (() => {
 
         regenStamina();
         renderWeeklyBanner();
+        renderEventBanner();
 
         const today = new Date().toDateString();
         const canClaim = state.lastDaily !== today;
@@ -2461,6 +2682,8 @@ const Game = (() => {
         trackQuest('minigamesPlayed', 1);
         trackQuest('minigameEarnings', earnings);
         addXP(XP_SOURCES.minigamePlay);
+        addBattlePassXP(BATTLE_PASS_XP_SOURCES.minigamePlay);
+        addEventXP(5);
         save();
         checkBadges();
     }
@@ -2731,6 +2954,119 @@ const Game = (() => {
         `;
     }
 
+    // ---- UI: Battle Pass ----
+    function renderBattlePass() {
+        const container = document.getElementById('battlepass-container');
+        if (!container) return;
+
+        const prog = getBattlePassProgress();
+        const season = prog.season;
+        const unclaimedCount = BATTLE_PASS_REWARDS.filter(r => r.tier <= prog.currentTier && !state.battlePass.claimedTiers.includes(r.tier)).length;
+
+        container.innerHTML = `
+            <div class="bp-header" style="border-color:${season.color}44;">
+                <div class="bp-season-icon" style="color:${season.color}">${season.icon}</div>
+                <div class="bp-season-info">
+                    <h3 style="color:${season.color}">${season.name} <span style="font-size:14px;opacity:0.7">${season.nameJp}</span></h3>
+                    <p>${season.desc}</p>
+                </div>
+                <div class="bp-xp-display">
+                    <div class="bp-tier-badge" style="background:${season.color}">${prog.currentTier}</div>
+                    <div class="bp-xp-bar">
+                        <div class="bp-xp-fill" style="width:${prog.percent}%;background:${season.color}"></div>
+                    </div>
+                    <span class="bp-xp-text">${prog.xpInTier}/100 XP</span>
+                </div>
+            </div>
+            ${unclaimedCount > 0 ? `
+                <div style="text-align:center;margin:16px 0;">
+                    <button class="btn-primary" id="btn-claim-all-bp">🎁 Tout réclamer (${unclaimedCount})</button>
+                </div>
+            ` : ''}
+            <div class="bp-track">
+                ${BATTLE_PASS_REWARDS.map(reward => {
+                    const unlocked = reward.tier <= prog.currentTier;
+                    const claimed = state.battlePass.claimedTiers.includes(reward.tier);
+                    const isNext = reward.tier === prog.currentTier + 1;
+                    return `
+                        <div class="bp-tier ${unlocked ? 'unlocked' : 'locked'} ${claimed ? 'claimed' : ''} ${isNext ? 'next' : ''}" data-tier="${reward.tier}">
+                            <div class="bp-tier-number">${reward.tier}</div>
+                            <div class="bp-reward-icon">${claimed ? '✓' : reward.icon}</div>
+                            <div class="bp-reward-label">${reward.label}</div>
+                            ${unlocked && !claimed ? `<button class="bp-claim-btn" data-tier="${reward.tier}">Réclamer</button>` : ''}
+                            ${claimed ? '<div class="bp-claimed-overlay">✓</div>' : ''}
+                            ${!unlocked ? `<div class="bp-lock-overlay">🔒 ${getBattlePassXPForTier(reward.tier)} XP</div>` : ''}
+                        </div>
+                    `;
+                }).join('')}
+            </div>
+        `;
+
+        container.querySelectorAll('.bp-claim-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                AudioEngine.click();
+                claimBattlePassReward(parseInt(btn.dataset.tier));
+            });
+        });
+
+        const claimAllBtn = document.getElementById('btn-claim-all-bp');
+        if (claimAllBtn) claimAllBtn.addEventListener('click', () => { AudioEngine.click(); claimAllBattlePassRewards(); });
+    }
+
+    // ---- UI: Event Banner ----
+    function renderEventBanner() {
+        const container = document.getElementById('event-banner');
+        if (!container) return;
+
+        const activeEvent = getActiveEvent();
+        const nextEvent = getNextEvent();
+
+        if (activeEvent) {
+            const prog = getEventProgress();
+            container.innerHTML = `
+                <div class="event-banner-active" style="border-color:${activeEvent.color}66;background:linear-gradient(135deg, ${activeEvent.color}11 0%, var(--bg-secondary) 100%);">
+                    <div class="event-icon" style="color:${activeEvent.color}">${activeEvent.icon}</div>
+                    <div class="event-info">
+                        <div class="event-name" style="color:${activeEvent.color}">${activeEvent.name} <span style="font-size:12px;opacity:0.7">${activeEvent.nameJp}</span></div>
+                        <div class="event-desc">${activeEvent.desc}</div>
+                        <div class="event-countdown">⏰ Plus que <strong>${activeEvent.daysLeft} jour${activeEvent.daysLeft > 1 ? 's' : ''}</strong> !</div>
+                    </div>
+                    <div class="event-rewards">
+                        ${activeEvent.rewards.map(r => {
+                            const claimed = prog.claimedRewards.includes(r.id);
+                            const canClaim = prog.xp >= r.xpRequired && !claimed;
+                            return `
+                                <div class="event-reward ${claimed ? 'claimed' : ''} ${canClaim ? 'can-claim' : ''}" data-reward-id="${r.id}">
+                                    <span class="event-reward-icon">${claimed ? '✓' : r.icon}</span>
+                                    <span class="event-reward-label">${r.label}</span>
+                                    ${canClaim ? `<button class="btn-primary btn-sm event-claim-btn" data-reward-id="${r.id}">Réclamer</button>` : ''}
+                                    ${!claimed && !canClaim ? `<span class="event-reward-xp">${r.xpRequired} XP</span>` : ''}
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            `;
+
+            container.querySelectorAll('.event-claim-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    AudioEngine.click();
+                    claimEventReward(btn.dataset.rewardId);
+                });
+            });
+        } else if (nextEvent) {
+            container.innerHTML = `
+                <div class="event-banner-next">
+                    <span class="event-next-icon">${nextEvent.icon}</span>
+                    <span>Prochain événement : <strong style="color:${nextEvent.color}">${nextEvent.name}</strong> dans ${nextEvent.daysUntil} jour${nextEvent.daysUntil > 1 ? 's' : ''}</span>
+                </div>
+            `;
+        } else {
+            container.innerHTML = '';
+        }
+    }
+
     // ---- UI: Stats / Profile ----
     function renderStats() {
         const container = document.getElementById('stats-container');
@@ -2882,6 +3218,7 @@ const Game = (() => {
         renderCraft();
         renderQuests();
         renderStats();
+        renderBattlePass();
         if (currentView === 'arcade') renderArcade();
         if (collectionSubTab === 'codex') renderCodex();
         checkBadges();
@@ -2984,6 +3321,7 @@ const Game = (() => {
                 if (view === 'shop') renderShop();
                 if (view === 'arcade') renderArcade();
                 if (view === 'stats') renderStats();
+                if (view === 'battlepass') renderBattlePass();
             });
         });
 

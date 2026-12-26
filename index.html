@@ -71,6 +71,7 @@
         <nav id="nav">
             <button class="nav-btn active" data-view="shop">📦 Boutique</button>
             <button class="nav-btn" data-view="collection">📖 Collection</button>
+            <button class="nav-btn" data-view="battlepass">🎟️ Passe</button>
             <button class="nav-btn" data-view="atelier">⚗️ Atelier</button>
             <button class="nav-btn" data-view="arcade">🎮 Arcade</button>
             <button class="nav-btn" data-view="stats">👤 Profil</button>
@@ -84,6 +85,7 @@
                     <p>Acquiers des reliquaires pour invoquer kami et yokai</p>
                 </div>
                 <div id="seasonal-banner"></div>
+                <div id="event-banner"></div>
                 <div id="weekly-banner"></div>
                 <div class="packs-grid" id="packs-grid"></div>
                 <div style="text-align:center;margin-top:32px;">
@@ -115,6 +117,15 @@
                 <div id="collection-subtab-codex" class="hidden">
                     <div id="codex-container"></div>
                 </div>
+            </section>
+
+            <!-- Battle Pass View -->
+            <section id="view-battlepass" class="view">
+                <div class="section-header">
+                    <h2>Passe Saisonnière</h2>
+                    <p>Progresse en jouant pour débloquer des récompenses exclusives</p>
+                </div>
+                <div id="battlepass-container"></div>
             </section>
 
             <!-- Atelier View (with sub-tabs: Fusion | Forge) -->

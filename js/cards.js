@@ -758,3 +758,186 @@ const CODEX_EXTENDED_LORE = {
     'gashadokuro': 'Le gashadokuro est un squelette géant formé des os de ceux morts de faim ou en bataille. Il se déplace silencieusement dans l\'obscurité et croque sa victime d\'une seule bouchée. Son nom vient du bruit que font ses os entrechoqués. On dit qu\'il apparaît dans les endroits où le sang a coulé en abondance.',
     'noppera-bo': 'Le noppera-bō (littéralement "pas de visage") apparaît comme un humain normal jusqu\'à ce qu\'on le regarde de près — son visage est alors totalement lisse, sans yeux ni bouche. Inoffensif mais perturbant, il aime jouer des tours aux voyageurs nocturnes. Il ne faut pas confondre avec le mujina, qui est un blaireau transformé.',
 };
+
+// ===== BATTLE PASS (Free Seasonal Track) =====
+// 30 tiers of rewards, renews each season (3 months)
+// XP earned separately from collector XP — dedicated to pass progression
+const BATTLE_PASS_XP_SOURCES = {
+    packOpen: 20,       // per pack opened
+    dailyClaim: 15,     // daily reward claimed
+    minigamePlay: 5,    // per mini-game played
+    questComplete: 30,  // per quest claimed
+    weeklyChallenge: 100, // weekly themed challenge
+    fusion: 25,         // per fusion
+    eventClaim: 50,     // per event reward claimed
+};
+
+const BATTLE_PASS_MAX_TIER = 30;
+
+// Season definitions — linked to real-world seasons
+const BATTLE_PASS_SEASONS = [
+    { id: 'haru-2026', name: 'Éveil du Printemps', nameJp: '春の目覚め', icon: '🌸', months: [2, 3, 4], color: '#e8a0b4',
+      desc: 'Les sakura s\'épanouissent et les esprits printaniers s\'éveillent.' },
+    { id: 'natsu-2026', name: 'Feux de l\'Été', nameJp: '夏の火', icon: '🎆', months: [5, 6, 7], color: '#4a9e5c',
+      desc: 'Les matsuri battent leur plein. Les Lucioles dansent dans la nuit.' },
+    { id: 'aki-2026', name: 'Récolte d\'Automne', nameJp: '秋の实り', icon: '🍁', months: [8, 9, 10], color: '#b84a2a',
+      desc: 'Les momiji rougissent. Les esprits récoltent les fruits de l\'année.' },
+    { id: 'fuyu-2026', name: 'Nuit d\'Hiver', nameJp: '冬の夜', icon: '❄️', months: [11, 0, 1], color: '#8ab4c9',
+      desc: 'La neige recouvre tout. Les anciens esprits racontent leurs histoires.' },
+];
+
+function getCurrentBattlePassSeason(date = new Date()) {
+    const month = date.getMonth();
+    return BATTLE_PASS_SEASONS.find(s => s.months.includes(month)) || BATTLE_PASS_SEASONS[0];
+}
+
+// 30 tiers of rewards — mix of currency, packs, foil cards, cosmetics
+const BATTLE_PASS_REWARDS = [
+    { tier: 1,  type: 'currency', value: 50,  icon: '◈', label: '50 Orbes' },
+    { tier: 2,  type: 'xp',       value: 100, icon: '⚡', label: '100 XP Collectionneur' },
+    { tier: 3,  type: 'currency', value: 75,  icon: '◈', label: '75 Orbes' },
+    { tier: 4,  type: 'pack',     value: 'standard', icon: '📦', label: 'Pack Standard' },
+    { tier: 5,  type: 'currency', value: 100, icon: '◈', label: '100 Orbes' },
+    { tier: 6,  type: 'dust',     value: 100, icon: '✨', label: '100 Poussière' },
+    { tier: 7,  type: 'currency', value: 100, icon: '◈', label: '100 Orbes' },
+    { tier: 8,  type: 'foil',     value: 'random-common', icon: '🌈', label: 'Foil Commun aléatoire' },
+    { tier: 9,  type: 'currency', value: 125, icon: '◈', label: '125 Orbes' },
+    { tier: 10, type: 'pack',     value: 'premium', icon: '📦', label: 'Pack Précieux' },
+    { tier: 11, type: 'currency', value: 125, icon: '◈', label: '125 Orbes' },
+    { tier: 12, type: 'title',    value: 'esprit-eveille', icon: '🏷️', label: 'Titre : Esprit Éveillé' },
+    { tier: 13, type: 'currency', value: 150, icon: '◈', label: '150 Orbes' },
+    { tier: 14, type: 'dust',     value: 200, icon: '✨', label: '200 Poussière' },
+    { tier: 15, type: 'pack',     value: 'premium', icon: '📦', label: 'Pack Précieux' },
+    { tier: 16, type: 'currency', value: 150, icon: '◈', label: '150 Orbes' },
+    { tier: 17, type: 'foil',     value: 'random-uncommon', icon: '🌈', label: 'Foil Inhabituel aléatoire' },
+    { tier: 18, type: 'currency', value: 175, icon: '◈', label: '175 Orbes' },
+    { tier: 19, type: 'xp',       value: 200, icon: '⚡', label: '200 XP Collectionneur' },
+    { tier: 20, type: 'pack',     value: 'ultimate', icon: '📦', label: 'Pack Suprême' },
+    { tier: 21, type: 'currency', value: 200, icon: '◈', label: '200 Orbes' },
+    { tier: 22, type: 'frame',    value: 'sakura', icon: '🖼️', label: 'Cadre : Sakura' },
+    { tier: 23, type: 'currency', value: 200, icon: '◈', label: '200 Orbes' },
+    { tier: 24, type: 'dust',     value: 300, icon: '✨', label: '300 Poussière' },
+    { tier: 25, type: 'foil',     value: 'random-rare', icon: '🌈', label: 'Foil Rare aléatoire' },
+    { tier: 26, type: 'currency', value: 250, icon: '◈', label: '250 Orbes' },
+    { tier: 27, type: 'pack',     value: 'ultimate', icon: '📦', label: 'Pack Suprême' },
+    { tier: 28, type: 'currency', value: 300, icon: '◈', label: '300 Orbes' },
+    { tier: 29, type: 'title',    value: 'maitre-saison', icon: '🏷️', label: 'Titre : Maître de la Saison' },
+    { tier: 30, type: 'foil',     value: 'random-epic', icon: '👑', label: '👑 Foil Épique aléatoire' },
+];
+
+// XP required per tier (cumulative)
+function getBattlePassXPForTier(tier) {
+    return tier * 100; // Tier 1 = 100 XP, Tier 2 = 200 XP cumulative, etc.
+}
+
+// ===== LIMITED-TIME EVENTS (FOMO) =====
+// Events run for a fixed period with exclusive rewards and bonuses
+const LIMITED_EVENTS = [
+    {
+        id: 'hyakki-yagyo',
+        name: 'La Nuit des Cent Démons',
+        nameJp: '百鬼夜行',
+        icon: '👹',
+        desc: 'Une nuit par an, tous les yōkai défilent dans les rues. Taux de drop yōkai triplé et carte exclusive à gagner !',
+        // Event runs for 7 days, starting on a specific date each year
+        startMonth: 7, startDay: 14, // August 14
+        durationDays: 7,
+        color: '#9b59b6',
+        bonuses: { boostedType: 'yokai', boostFactor: 3.0 },
+        rewards: [
+            { id: 'hyakki-currency', type: 'currency', value: 200, icon: '◈', label: '200 Orbes', xpRequired: 0 },
+            { id: 'hyakki-pack', type: 'pack', value: 'premium', icon: '📦', label: 'Pack Précieux', xpRequired: 100 },
+            { id: 'hyakki-foil', type: 'foil', value: 'random-rare', icon: '🌈', label: 'Foil Rare garanti', xpRequired: 250 },
+            { id: 'hyakki-title', type: 'title', value: 'marcheur-nuit', icon: '🏷️', label: 'Titre : Marcheur de Nuit', xpRequired: 500 },
+        ],
+    },
+    {
+        id: 'tsukimi-festival',
+        name: 'Festival de la Lune',
+        nameJp: '月見祭',
+        icon: '🌕',
+        desc: 'La pleine lune d\'automne éclaire le monde des esprits. Chance mythique doublée pendant le festival !',
+        startMonth: 8, startDay: 15, // September 15
+        durationDays: 5,
+        color: '#e8d5a3',
+        bonuses: { boostedRarity: 'mythic', boostFactor: 2.0 },
+        rewards: [
+            { id: 'tsukimi-currency', type: 'currency', value: 150, icon: '◈', label: '150 Orbes', xpRequired: 0 },
+            { id: 'tsukimi-dust', type: 'dust', value: 200, icon: '✨', label: '200 Poussière', xpRequired: 80 },
+            { id: 'tsukimi-pack', type: 'pack', value: 'ultimate', icon: '📦', label: 'Pack Suprême', xpRequired: 200 },
+            { id: 'tsukimi-frame', type: 'frame', value: 'moon', icon: '🖼️', label: 'Cadre :Clair de Lune', xpRequired: 400 },
+        ],
+    },
+    {
+        id: 'setsuvun-oni',
+        name: 'Setsubun — Chasse aux Oni',
+        nameJp: '節分の鬼',
+        icon: '😈',
+        desc: '"Oni wa soto, fuku wa uchi !" Les démons envahissent le sanctuaire. Drop oni garantie dans chaque pack !',
+        startMonth: 1, startDay: 2, // February 2
+        durationDays: 5,
+        color: '#e85555',
+        bonuses: { boostedCards: ['oni', 'shuten-doji'], boostFactor: 5.0 },
+        rewards: [
+            { id: 'setsubun-currency', type: 'currency', value: 100, icon: '◈', label: '100 Orbes', xpRequired: 0 },
+            { id: 'setsubun-pack', type: 'pack', value: 'standard', icon: '📦', label: 'Pack Standard', xpRequired: 50 },
+            { id: 'setsubun-foil', type: 'foil', value: 'oni', icon: '🌈', label: 'Foil Oni garanti', xpRequired: 150 },
+            { id: 'setsubun-title', type: 'title', value: 'chasseur-oni', icon: '🏷️', label: 'Titre : Chasseur d\'Oni', xpRequired: 300 },
+        ],
+    },
+    {
+        id: 'tanabata-wishes',
+        name: 'Tanabata — Nuit des Vœux',
+        nameJp: '七夕の願い',
+        icon: '🎋',
+        desc: 'Orihime et Hikoboshi se retrouvent. Les étoiles exaucent les vœux — chance légendaire boostée !',
+        startMonth: 6, startDay: 7, // July 7
+        durationDays: 3,
+        color: '#4a7ebb',
+        bonuses: { boostedRarity: 'legendary', boostFactor: 2.5 },
+        rewards: [
+            { id: 'tanabata-currency', type: 'currency', value: 200, icon: '◈', label: '200 Orbes', xpRequired: 0 },
+            { id: 'tanabata-pack', type: 'pack', value: 'premium', icon: '📦', label: 'Pack Précieux', xpRequired: 100 },
+            { id: 'tanabata-foil', type: 'foil', value: 'random-legendary', icon: '👑', label: 'Foil Légendaire !', xpRequired: 300 },
+        ],
+    },
+];
+
+// Check if an event is currently active
+function getActiveEvent(date = new Date()) {
+    const month = date.getMonth();
+    const day = date.getDate();
+
+    for (const event of LIMITED_EVENTS) {
+        const start = new Date(date.getFullYear(), event.startMonth, event.startDay);
+        const end = new Date(start.getTime() + event.durationDays * 24 * 60 * 60 * 1000);
+        if (date >= start && date < end) {
+            const daysLeft = Math.ceil((end - date) / (24 * 60 * 60 * 1000));
+            return { ...event, daysLeft, endDate: end };
+        }
+    }
+    return null;
+}
+
+// Get next upcoming event
+function getNextEvent(date = new Date()) {
+    let nearest = null;
+    let nearestDate = null;
+
+    for (const event of LIMITED_EVENTS) {
+        let start = new Date(date.getFullYear(), event.startMonth, event.startDay);
+        if (start <= date) {
+            start = new Date(date.getFullYear() + 1, event.startMonth, event.startDay);
+        }
+        if (!nearestDate || start < nearestDate) {
+            nearestDate = start;
+            nearest = event;
+        }
+    }
+
+    if (nearest && nearestDate) {
+        const daysUntil = Math.ceil((nearestDate - date) / (24 * 60 * 60 * 1000));
+        return { ...nearest, daysUntil, startDate: nearestDate };
+    }
+    return null;
+}
