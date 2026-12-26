@@ -1400,7 +1400,7 @@ const Game = (() => {
             const wrapper = document.createElement('div');
             wrapper.className = `reveal-card-wrapper ${['epic','legendary','mythic'].includes(card.rarity) ? card.rarity + '-reveal' : ''}${isFoil ? ' foil-reveal' : ''}`;
             wrapper.style.animationDelay = `${i * 0.08}s`;
-            wrapper.appendChild(createCardElement(card, { showCount: false, foil: isFoil }));
+            wrapper.appendChild(createCardElement(card, { showCount: false, foil: isFoil, onClick: () => {} }));
 
             if (isFoil) {
                 const foilBadge = document.createElement('div');
@@ -1498,7 +1498,7 @@ const Game = (() => {
 
             const front = document.createElement('div');
             front.className = 'flip-card-face flip-card-front';
-            front.appendChild(createCardElement(card, { showCount: false, foil: isFoil }));
+            front.appendChild(createCardElement(card, { showCount: false, foil: isFoil, onClick: () => {} }));
             flipInner.appendChild(front);
 
             flipCard.appendChild(flipInner);
@@ -1688,7 +1688,7 @@ const Game = (() => {
         flipInner.appendChild(createCardBack());
         const front = document.createElement('div');
         front.className = 'flip-card-face flip-card-front';
-        front.appendChild(createCardElement(newCard, { showCount: false }));
+        front.appendChild(createCardElement(newCard, { showCount: false, onClick: () => {} }));
         flipInner.appendChild(front);
         flipCard.appendChild(flipInner);
         wrapper.appendChild(flipCard);
