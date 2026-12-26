@@ -70,6 +70,13 @@ const CARD_IMAGES = {
         license: 'Domaine public',
         position: 'center 25%',
     },
+    'ryujin': {
+        url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Ryugu_Tamatori_Hime_no_su-Recovering_the_Stolen_Jewel_from_the_Palace_of_the_Dragon_King_MET_DP146820.jpg?width=400',
+        credit: 'Le Palais du Roi Dragon (Ryūgū-jō) — Tamatori récupérant le joyau',
+        artist: 'Estampe japonaise — Metropolitan Museum of Art (CC0)',
+        license: 'CC0 / Domaine public',
+        position: 'center 30%',
+    },
 
     // ===== EPIC =====
     'raijin': {
@@ -148,6 +155,27 @@ const CARD_IMAGES = {
         artist: 'Utagawa Kuniyoshi (1843)',
         license: 'Domaine public',
         position: 'center 30%',
+    },
+    'umibozu': {
+        url: 'https://commons.wikimedia.org/wiki/Special:FilePath/24.Umibouzu.jpg?width=400',
+        credit: 'Umibōzu — le moine de la mer',
+        artist: 'Estampe japonaise traditionnelle',
+        license: 'Domaine public',
+        position: 'center 25%',
+    },
+    'sarutahiko': {
+        url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Sarutahiko_%C5%8Ckami_from_Wittig_collection.png?width=400',
+        credit: 'Sarutahiko Ōkami — le kami au long nez rouge',
+        artist: 'Collection Wittig — estampe japonaise',
+        license: 'Domaine public',
+        position: 'center 20%',
+    },
+    'morinji-okama': {
+        url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Yoshitoshi_Bunbuku_Chagama.jpg?width=400',
+        credit: 'Bunbuku Chagama — la bouilloire magique du temple Morinji',
+        artist: 'Tsukioka Yoshitoshi (1839-1892)',
+        license: 'Domaine public',
+        position: 'center 25%',
     },
 
     'otsuyu': {
@@ -349,7 +377,85 @@ const CARD_IMAGES = {
         license: 'Domaine public',
         position: 'center 20%',
     },
+    'biwa-bokuboku': {
+        url: 'https://commons.wikimedia.org/wiki/Special:FilePath/SekienBiwa-bokuboku.jpg?width=400',
+        credit: 'Biwa-bokuboku — le luth esprit',
+        artist: 'Toriyama Sekien, Gazu Hyakki Tsurezure Bukuro',
+        license: 'Domaine public',
+        position: 'center 20%',
+    },
+    'akaname': {
+        url: 'https://commons.wikimedia.org/wiki/Special:FilePath/SekienAkaname.jpg?width=400',
+        credit: 'Akaname — l\'esprit qui lèche la crasse',
+        artist: 'Toriyama Sekien, Gazu Hyakki Yagyō (1776)',
+        license: 'Domaine public',
+        position: 'center 20%',
+    },
+    'ubume': {
+        url: 'https://commons.wikimedia.org/wiki/Special:FilePath/SekienUbume.jpg?width=400',
+        credit: 'Ubume — l\'esprit de mère décédée en couches',
+        artist: 'Toriyama Sekien, Gazu Hyakki Yagyō (1776)',
+        license: 'Domaine public',
+        position: 'center 20%',
+    },
+    'okuri-inu': {
+        url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Masasumi_Okuri-okami.jpg?width=400',
+        credit: 'Okuri-inu — le chien escort spectral',
+        artist: 'Kanjin Masasumi (Kyōka Hyaku Monogatari)',
+        license: 'Domaine public',
+        position: 'center 20%',
+    },
+    'onryo': {
+        url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Yoshitoshi_The_Ghost_Triptych.jpg?width=400',
+        credit: 'Onryō — l\'esprit vengeur',
+        artist: 'Tsukioka Yoshitoshi (1839-1892)',
+        license: 'Domaine public',
+        position: 'center 25%',
+    },
+    'shuten-doji': {
+        url: 'https://commons.wikimedia.org/wiki/Special:FilePath/SekienShuten-doji.jpg?width=400',
+        credit: 'Shuten-dōji — le roi des Oni',
+        artist: 'Toriyama Sekien, Gazu Hyakki Yagyō (1776)',
+        license: 'Domaine public',
+        position: 'center 20%',
+    },
 };
+
+// ===== SVG FALLBACKS pour les yōkai sans illustration domaine public =====
+// Élégants cercles ensō avec le kanji — style encre japonaise
+function makeEnsoSVG(kanji, color = '#c9a962') {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 280">
+        <rect width="200" height="280" fill="#0d0d14"/>
+        <circle cx="100" cy="120" r="70" fill="none" stroke="${color}" stroke-width="2" opacity="0.3"/>
+        <circle cx="100" cy="120" r="65" fill="none" stroke="${color}" stroke-width="1" opacity="0.15" stroke-dasharray="4 4"/>
+        <text x="100" y="140" font-size="56" text-anchor="middle" fill="${color}" font-family="serif" opacity="0.9">${kanji}</text>
+        <text x="100" y="240" font-size="10" text-anchor="middle" fill="${color}" opacity="0.4" font-family="serif" letter-spacing="4">KAMI &amp; YOKAI</text>
+    </svg>`;
+    return 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
+}
+
+const SVG_FALLBACKS = {
+    'kagutsuchi': { kanji: '火', color: '#e85555', credit: 'Kagutsuchi — le kami du feu', artist: 'Illustration stylisée (cercle ensō)', license: 'Création originale' },
+    'kue': { kanji: '鵺', color: '#9b59b6', credit: 'Kue — la chimère impériale', artist: 'Illustration stylisée (cercle ensō)', license: 'Création originale' },
+    'ittan-momen': { kanji: '反', color: '#4a7ebb', credit: 'Ittan-momen — le rouleau de coton volant', artist: 'Illustration stylisée (cercle ensō)', license: 'Création originale' },
+    'kameosa': { kanji: '亀', color: '#4a9e5c', credit: 'Kameosa — la jarre à saké esprit', artist: 'Illustration stylisée (cercle ensō)', license: 'Création originale' },
+    'betobeto-san': { kanji: '歩', color: '#8a8a8a', credit: 'Betobeto-san — l\'esprit des pas', artist: 'Illustration stylisée (cercle ensō)', license: 'Création originale' },
+    'bake-zori': { kanji: '草', color: '#8a7440', credit: 'Bake-zōri — les sandales esprit', artist: 'Illustration stylisée (cercle ensō)', license: 'Création originale' },
+    'waira': { kanji: '雪', color: '#4a7ebb', credit: 'Waira — l\'esprit de la neige', artist: 'Illustration stylisée (cercle ensō)', license: 'Création originale' },
+};
+
+// Merge SVG fallbacks into CARD_IMAGES
+Object.keys(SVG_FALLBACKS).forEach(id => {
+    const fb = SVG_FALLBACKS[id];
+    CARD_IMAGES[id] = {
+        url: makeEnsoSVG(fb.kanji, fb.color),
+        credit: fb.credit,
+        artist: fb.artist,
+        license: fb.license,
+        position: 'center center',
+        isSVG: true,
+    };
+});
 
 // Credits summary for the credits page
 const IMAGE_CREDITS = {
