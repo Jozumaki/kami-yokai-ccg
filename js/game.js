@@ -1337,13 +1337,17 @@ const Game = (() => {
         const setInfo = card.set ? SETS.find(s => s.id === card.set) : null;
         const imageInfo = typeof CARD_IMAGES !== 'undefined' ? CARD_IMAGES[card.id] : null;
         const hasImage = imageInfo && imageInfo.url && !locked;
+        const isSVGFallback = imageInfo && imageInfo.isSVG;
 
         const el = document.createElement('div');
-        el.className = `card rarity-${card.rarity}${locked ? ' locked' : ''}${isNew ? ' is-new' : ''}${hasImage ? ' has-image' : ''}`;
+        el.className = `card rarity-${card.rarity}${locked ? ' locked' : ''}${isNew ? ' is-new' : ''}${hasImage ? ' has-image' : ''}${isSVGFallback ? ' has-svg-fallback' : ''}`;
 
         const artContent = hasImage
-            ? `<img src="${imageInfo.url}" alt="${card.name}" class="card-art-img" style="object-position: ${imageInfo.position || 'center top'};" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
-               <span class="card-art-emoji-fallback" style="display:none;">${card.emoji}</span>`
+            ? isSVGFallback
+                ? `<img src="${imageInfo.url}" alt="${card.name}" class="card-art-img card-art-svg-bg" loading="lazy">
+                   <span class="card-art-emoji-overlay">${card.emoji}</span>`
+                : `<img src="${imageInfo.url}" alt="${card.name}" class="card-art-img" style="object-position: ${imageInfo.position || 'center top'};" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+                   <span class="card-art-emoji-fallback" style="display:none;">${card.emoji}</span>`
             : card.emoji;
 
         el.innerHTML = `

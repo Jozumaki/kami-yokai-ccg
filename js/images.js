@@ -422,14 +422,37 @@ const CARD_IMAGES = {
 };
 
 // ===== SVG FALLBACKS pour les yōkai sans illustration domaine public =====
-// Élégants cercles ensō avec le kanji — style encre japonaise
+// Motif japonais subtil + petit sceau kanji (hanko) — style estampe épurée
 function makeEnsoSVG(kanji, color = '#c9a962') {
+    // Seigaiha (vague) pattern — subtle background texture
+    const pattern = Array.from({ length: 5 }, (_, row) =>
+        Array.from({ length: 7 }, (_, col) => {
+            const x = col * 36 + (row % 2 === 0 ? 0 : 18);
+            const y = row * 30 + 20;
+            return `<path d="M${x - 18} ${y} a18 18 0 0 1 36 0" fill="none" stroke="${color}" stroke-width="0.5" opacity="0.06"/>`;
+        }).join('')
+    ).join('');
+
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 280">
+        <defs>
+            <radialGradient id="bgGlow" cx="50%" cy="40%" r="60%">
+                <stop offset="0%" stop-color="${color}" stop-opacity="0.08"/>
+                <stop offset="100%" stop-color="#0d0d14" stop-opacity="0"/>
+            </radialGradient>
+        </defs>
         <rect width="200" height="280" fill="#0d0d14"/>
-        <circle cx="100" cy="120" r="70" fill="none" stroke="${color}" stroke-width="2" opacity="0.3"/>
-        <circle cx="100" cy="120" r="65" fill="none" stroke="${color}" stroke-width="1" opacity="0.15" stroke-dasharray="4 4"/>
-        <text x="100" y="140" font-size="56" text-anchor="middle" fill="${color}" font-family="serif" opacity="0.9">${kanji}</text>
-        <text x="100" y="240" font-size="10" text-anchor="middle" fill="${color}" opacity="0.4" font-family="serif" letter-spacing="4">KAMI &amp; YOKAI</text>
+        <rect width="200" height="280" fill="url(#bgGlow)"/>
+        ${pattern}
+        <!-- Decorative corner lines -->
+        <line x1="20" y1="30" x2="50" y2="30" stroke="${color}" stroke-width="1" opacity="0.2"/>
+        <line x1="20" y1="30" x2="20" y2="60" stroke="${color}" stroke-width="1" opacity="0.2"/>
+        <line x1="180" y1="250" x2="150" y2="250" stroke="${color}" stroke-width="1" opacity="0.2"/>
+        <line x1="180" y1="250" x2="180" y2="220" stroke="${color}" stroke-width="1" opacity="0.2"/>
+        <!-- Small hanko seal with kanji — bottom right corner -->
+        <rect x="155" y="230" width="28" height="28" rx="3" fill="none" stroke="${color}" stroke-width="1.5" opacity="0.5"/>
+        <text x="169" y="250" font-size="16" text-anchor="middle" fill="${color}" font-family="serif" opacity="0.7">${kanji}</text>
+        <!-- Subtle brand text -->
+        <text x="100" y="265" font-size="7" text-anchor="middle" fill="${color}" opacity="0.25" font-family="serif" letter-spacing="3">KAMI &amp; YOKAI</text>
     </svg>`;
     return 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
 }
