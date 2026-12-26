@@ -3,7 +3,7 @@
    Offline-first caching for PWA support
    ================================================= */
 
-const CACHE_NAME = 'kami-yokai-v2';
+const CACHE_NAME = 'kami-yokai-v3';
 const STATIC_ASSETS = [
     './',
     './index.html',

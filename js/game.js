@@ -1494,12 +1494,10 @@ const Game = (() => {
             const flipInner = document.createElement('div');
             flipInner.className = 'flip-card-inner';
 
-            const backEl = createCardBack(cardBackMonth);
-            flipInner.appendChild(backEl);
+            flipInner.appendChild(createCardBack(cardBackMonth));
 
             const front = document.createElement('div');
             front.className = 'flip-card-face flip-card-front';
-            front.style.display = 'none';
             front.appendChild(createCardElement(card, { showCount: false, foil: isFoil }));
             flipInner.appendChild(front);
 
@@ -1529,14 +1527,6 @@ const Game = (() => {
                 flipped = true;
                 flipCard.classList.add('flipped');
                 AudioEngine.cardFlip();
-
-                // Swap face visibility at the midpoint of the 0.7s flip animation.
-                // At 350ms the card is edge-on (invisible), so the swap is seamless.
-                // We REMOVE the back from the DOM entirely to guarantee no bleed-through.
-                setTimeout(() => {
-                    backEl.remove();
-                    front.style.display = 'block';
-                }, 350);
 
                 const isHighRarity = ['epic', 'legendary', 'mythic'].includes(card.rarity);
 
@@ -1695,11 +1685,9 @@ const Game = (() => {
         flipCard.className = 'flip-card';
         const flipInner = document.createElement('div');
         flipInner.className = 'flip-card-inner';
-        const backEl = createCardBack();
-        flipInner.appendChild(backEl);
+        flipInner.appendChild(createCardBack());
         const front = document.createElement('div');
         front.className = 'flip-card-face flip-card-front';
-        front.style.display = 'none';
         front.appendChild(createCardElement(newCard, { showCount: false }));
         flipInner.appendChild(front);
         flipCard.appendChild(flipInner);
@@ -1718,10 +1706,6 @@ const Game = (() => {
             if (flipCard.classList.contains('flipped')) return;
             flipCard.classList.add('flipped');
             AudioEngine.cardFlip();
-            setTimeout(() => {
-                backEl.remove();
-                front.style.display = 'block';
-            }, 350);
             setTimeout(() => {
                 AudioEngine.cardReveal(newCard.rarity);
                 if (isNew) {
