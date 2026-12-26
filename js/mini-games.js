@@ -6,7 +6,7 @@
 
 const MiniGames = (() => {
     // ---- Config ----
-    const DAILY_CAP_PER_GAME = 80;
+    const DAILY_CAP_PER_GAME = (typeof BALANCE_CONFIG !== 'undefined') ? BALANCE_CONFIG.minigameDailyCap : 40;
     const SAVE_KEY = 'kami_yokai_minigames_v1';
 
     let earnings = {}; // { gameId: { date: 'YYYY-MM-DD', amount: N } }

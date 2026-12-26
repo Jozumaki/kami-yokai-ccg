@@ -84,8 +84,8 @@ const Game = (() => {
         },
     };
 
-    const STAMINA_MAX = 2;
-    const STAMINA_REGEN_MS = 12 * 60 * 60 * 1000; // 12 hours
+    const STAMINA_MAX = BALANCE_CONFIG.staminaMax;
+    const STAMINA_REGEN_MS = BALANCE_CONFIG.staminaRegenMs;
     let staminaTimerInterval = null;
 
     let currentView = 'shop';
@@ -349,7 +349,7 @@ const Game = (() => {
         });
     }
 
-    // ---- Free Pack Stamina (regenerates 1 per 12h, max 2) ----
+    // ---- Free Pack Stamina (regenerates 1 per 24h, max 1) ----
     function regenStamina() {
         const now = Date.now();
         if (!state.lastStaminaRegen) {
@@ -516,8 +516,9 @@ const Game = (() => {
 
         state.claimedLevelRewards.push(level);
         if (reward.type === 'currency') {
-            state.currency += reward.value;
-            state.stats.totalEarned += reward.value;
+            const amount = Math.floor(reward.value * BALANCE_CONFIG.levelRewardMult);
+            state.currency += amount;
+            state.stats.totalEarned += amount;
         }
         save();
         AudioEngine.purchase();
@@ -641,7 +642,7 @@ const Game = (() => {
         if (!reward) return false;
 
         state.battlePass.claimedTiers.push(tier);
-        applyReward(reward);
+        applyReward(reward, BALANCE_CONFIG.bpCurrencyMult, BALANCE_CONFIG.bpPackChance, BALANCE_CONFIG.bpFoilChance);
         addBattlePassXP(BATTLE_PASS_XP_SOURCES.eventClaim);
         save();
         AudioEngine.milestone();
@@ -658,7 +659,7 @@ const Game = (() => {
                 const reward = BATTLE_PASS_REWARDS.find(r => r.tier === t);
                 if (reward) {
                     state.battlePass.claimedTiers.push(t);
-                    applyReward(reward);
+                    applyReward(reward, BALANCE_CONFIG.bpCurrencyMult, BALANCE_CONFIG.bpPackChance, BALANCE_CONFIG.bpFoilChance);
                     count++;
                 }
             }
@@ -673,24 +674,29 @@ const Game = (() => {
     }
 
     // ===== SHARED REWARD APPLICATION =====
-    function applyReward(reward) {
+    function applyReward(reward, currencyMult = 1.0, packChance = 1.0, foilChance = 1.0) {
         switch (reward.type) {
-            case 'currency':
-                state.currency += reward.value;
-                state.stats.totalEarned += reward.value;
+            case 'currency': {
+                const amount = Math.floor(reward.value * currencyMult);
+                state.currency += amount;
+                state.stats.totalEarned += amount;
                 break;
+            }
             case 'xp':
                 addXP(reward.value);
                 break;
             case 'pack':
-                // Grant a free pack opening
-                const pack = PACKS.find(p => p.id === reward.value);
-                if (pack) {
-                    setTimeout(() => showPackOpening({ ...pack, name: 'Cadeau — ' + pack.name, isFree: true }), 500);
+                if (Math.random() < packChance) {
+                    const pack = PACKS.find(p => p.id === reward.value);
+                    if (pack) {
+                        setTimeout(() => showPackOpening({ ...pack, name: 'Cadeau — ' + pack.name, isFree: true }), 500);
+                    }
                 }
                 break;
             case 'foil':
-                grantFoilCard(reward.value);
+                if (Math.random() < foilChance) {
+                    grantFoilCard(reward.value);
+                }
                 break;
             case 'title':
                 if (!state.titles.includes(reward.value)) {
@@ -766,7 +772,7 @@ const Game = (() => {
         if (prog.xp < reward.xpRequired) return false;
 
         state.eventData.claimedRewards.push(rewardId);
-        applyReward(reward);
+        applyReward(reward, BALANCE_CONFIG.eventCurrencyMult, 1.0, 1.0);
         addBattlePassXP(BATTLE_PASS_XP_SOURCES.eventClaim);
         save();
         AudioEngine.milestone();
@@ -1014,8 +1020,9 @@ const Game = (() => {
     function openPackCards(pack) {
         const results = [];
         const foilResults = [];
-        const pityTriggered = state.pityCounter >= PITY_LIMIT - 1;
-        const mythicPityTriggered = state.mythicPityCounter >= MYTHIC_PITY_LIMIT - 1;
+        const pityLimits = getPityLimits();
+        const pityTriggered = state.pityCounter >= pityLimits.legendary - 1;
+        const mythicPityTriggered = state.mythicPityCounter >= pityLimits.mythic - 1;
         let gotLegendary = false;
         let gotMythic = false;
 
@@ -1198,7 +1205,7 @@ const Game = (() => {
             addXP(XP_SOURCES.packOpen);
             addBattlePassXP(BATTLE_PASS_XP_SOURCES.packOpen);
             addEventXP(20);
-            if (pack.bonusCurrency) state.currency += pack.bonusCurrency;
+            if (pack.bonusCurrency) state.currency += Math.floor(pack.bonusCurrency * BALANCE_CONFIG.bonusCurrencyMult);
             // Track rarity pulls and foil cards
             cards.forEach((c, i) => {
                 if (c.rarity === 'legendary') state.stats.legendaryPulled++;
@@ -1256,7 +1263,7 @@ const Game = (() => {
                 addXP(XP_SOURCES.packOpen);
                 addBattlePassXP(BATTLE_PASS_XP_SOURCES.packOpen);
                 addEventXP(20);
-                if (pack.bonusCurrency) state.currency += pack.bonusCurrency;
+                if (pack.bonusCurrency) state.currency += Math.floor(pack.bonusCurrency * BALANCE_CONFIG.bonusCurrencyMult);
                 cards.forEach((c, i) => {
                     if (c.rarity === 'legendary') state.stats.legendaryPulled++;
                     if (c.rarity === 'mythic') state.stats.mythicPulled++;
@@ -1381,7 +1388,7 @@ const Game = (() => {
             updateCurrencyDisplay();
             renderAll();
             if (pack.bonusCurrency) {
-                toast(`+${pack.bonusCurrency} ◈ bonus`, 'gold');
+                toast(`+${Math.floor(pack.bonusCurrency * BALANCE_CONFIG.bonusCurrencyMult)} ◈ bonus`, 'gold');
                 bumpCurrency();
             }
             showPostFirstPackGuidance();
@@ -1520,7 +1527,7 @@ const Game = (() => {
             updateCurrencyDisplay();
             renderAll();
             if (pack.bonusCurrency) {
-                toast(`+${pack.bonusCurrency} ◈ bonus`, 'gold');
+                toast(`+${Math.floor(pack.bonusCurrency * BALANCE_CONFIG.bonusCurrencyMult)} ◈ bonus`, 'gold');
                 bumpCurrency();
             }
             showPostFirstPackGuidance();
@@ -1715,14 +1722,15 @@ const Game = (() => {
         if (!m.check(state)) return;
 
         state.claimedMilestones.push(id);
-        state.currency += m.reward;
+        const milestoneReward = Math.floor(m.reward * BALANCE_CONFIG.milestoneRewardMult);
+        state.currency += milestoneReward;
         save();
         updateCurrencyDisplay();
         bumpCurrency();
         AudioEngine.milestone();
         screenFlash('gold');
         sparkleBurst(window.innerWidth / 2, window.innerHeight / 3, 20);
-        toast(`🏆 ${m.name} : +${m.reward} ◈`, 'legendary');
+        toast(`🏆 ${m.name} : +${milestoneReward} ◈`, 'legendary');
         renderMilestones();
     }
 
@@ -2079,12 +2087,13 @@ const Game = (() => {
             boostText = `<div class="pack-boost">✨ ${names} boostés ×${pack.boostFactor}</div>`;
         }
 
-        const pityPct = Math.min(100, (state.pityCounter / PITY_LIMIT) * 100);
-        const mythicPityPct = Math.min(100, (state.mythicPityCounter / MYTHIC_PITY_LIMIT) * 100);
+        const pityLimits = getPityLimits();
+        const pityPct = Math.min(100, (state.pityCounter / pityLimits.legendary) * 100);
+        const mythicPityPct = Math.min(100, (state.mythicPityCounter / pityLimits.mythic) * 100);
         const pityText = state.pityCounter > 0 || state.mythicPityCounter > 0
-            ? `<div class="pack-pity">⚡ Pitié : ${state.pityCounter}/${PITY_LIMIT} sans Légendaire+
+            ? `<div class="pack-pity">⚡ Pitié : ${state.pityCounter}/${pityLimits.legendary} sans Légendaire+
                <div class="pity-bar"><div class="pity-bar-fill" style="width:${pityPct}%"></div></div>
-               🌌 Mythique : ${state.mythicPityCounter}/${MYTHIC_PITY_LIMIT}
+               🌌 Mythique : ${state.mythicPityCounter}/${pityLimits.mythic}
                <div class="pity-bar"><div class="pity-bar-fill" style="width:${mythicPityPct}%;background:var(--rarity-mythic)"></div></div></div>`
             : '';
 
@@ -2398,10 +2407,11 @@ const Game = (() => {
             const claimable = completed && !claimed;
             const cls = claimed ? 'completed' : claimable ? 'claimable' : '';
             const icon = claimed ? '✅' : claimable ? '🎁' : m.icon;
+            const displayReward = Math.floor(m.reward * BALANCE_CONFIG.milestoneRewardMult);
             return `
-                <div class="milestone-item ${cls}" data-id="${m.id}" title="${m.desc} — Récompense : ${m.reward}◈">
+                <div class="milestone-item ${cls}" data-id="${m.id}" title="${m.desc} — Récompense : ${displayReward}◈">
                     <span>${icon}</span><span>${m.name}</span>
-                    ${claimable ? `<strong style="color:var(--rarity-legendary)">+${m.reward}◈</strong>` : ''}
+                    ${claimable ? `<strong style="color:var(--rarity-legendary)">+${displayReward}◈</strong>` : ''}
                 </div>
             `;
         }).join('');
@@ -2864,7 +2874,8 @@ const Game = (() => {
                         <div class="stats-row"><span>Épiques obtenues</span><strong>${state.stats.epicPulled}</strong></div>
                         <div class="stats-row"><span>Légendaires obtenues</span><strong>${state.stats.legendaryPulled}</strong></div>
                         <div class="stats-row"><span>Mythiques obtenues</span><strong>${state.stats.mythicPulled}</strong></div>
-                        <div class="stats-row"><span>Compteur de pitié</span><strong>${state.pityCounter}/${PITY_LIMIT}</strong></div>
+                        <div class="stats-row"><span>Compteur de pitié</span><strong>${state.pityCounter}/${getPityLimits().legendary}</strong></div>
+                        <div class="stats-row"><span>Pitié mythique</span><strong>${state.mythicPityCounter}/${getPityLimits().mythic}</strong></div>
                     </div>
                 </div>
 
@@ -3117,7 +3128,7 @@ const Game = (() => {
                         <div class="welcome-step-icon">🎴</div>
                         <div class="welcome-step-text">
                             <strong>Ouvre des reliquaires</strong>
-                            <span>Tu as <b>2 packs gratuits</b> et <b>300◈</b> pour commencer. Chaque pack contient 5 esprits aléatoires.</span>
+                            <span>Tu as <b>1 pack gratuit</b> et <b>300◈</b> pour commencer. Chaque pack contient 4 esprits aléatoires.</span>
                         </div>
                     </div>
                     <div class="welcome-step">
@@ -3187,7 +3198,7 @@ const Game = (() => {
             html: `
                 <p><strong>Le Sanctuaire des Esprits</strong> — ici tu ouvres des reliquaires pour invoquer des esprits.</p>
                 <ul>
-                    <li><strong>Pack Gratuit</strong> : 1 pack offert toutes les 12h (max 2 cumulés). Commence par là !</li>
+                    <li><strong>Pack Gratuit</strong> : 1 pack offert toutes les 24h (max 1 cumulé). Commence par là !</li>
                     <li><strong>Offrande Quotidienne</strong> : +50◈ chaque jour, avec bonus de série.</li>
                     <li><strong>Reliquaires payants</strong> : achète avec tes ◈. Plus cher = meilleures garanties.</li>
                     <li><strong>Quêtes</strong> : en bas de page, des défis pour gagner des ◈ bonus.</li>

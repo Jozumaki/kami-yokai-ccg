@@ -490,56 +490,56 @@ const SEASONAL_PACKS = [
     {
         id: 'shogatsu', name: 'Fukubukuro du Nouvel An', nameJp: '福袋',
         months: [0], desc: 'Le sac surprise du Nouvel An. Les kami de la chance y sont plus nombreux.',
-        price: 200, cards: 5, guaranteedRare: true, bonusCurrency: 20,
+        price: 300, cards: 4, guaranteedRare: true, bonusCurrency: 20,
         boostedType: 'kami', boostFactor: 2.0, visualClass: 'premium', seal: '福',
         cardBackMonth: 0,
     },
     {
         id: 'setsubun', name: 'Reliquaire de Setsubun', nameJp: '節分',
         months: [1], desc: '"Oni wa soto, fuku wa uchi !" Les démons se manifestent en masse — et les haricots de la chance avec eux.',
-        price: 200, cards: 5, guaranteedRare: true, bonusCurrency: 20,
+        price: 300, cards: 4, guaranteedRare: true, bonusCurrency: 20,
         boostedCards: ['oni', 'shuten-doji'], boostFactor: 3.0, visualClass: 'standard', seal: '豆',
         cardBackMonth: 1,
     },
     {
         id: 'hanami', name: 'Reliquaire du Hanami', nameJp: '花見',
         months: [2, 3], desc: 'Sous les cerisiers en fleurs, les esprits printaniers se révèlent. Éphémères comme les sakura.',
-        price: 250, cards: 5, guaranteedRare: true, bonusCurrency: 30,
+        price: 375, cards: 4, guaranteedRare: true, bonusCurrency: 30,
         boostedRarity: 'epic', boostFactor: 1.5, visualClass: 'premium', seal: '桜',
         cardBackMonth: 2,
     },
     {
         id: 'tanabata', name: 'Reliquaire de Tanabata', nameJp: '七夕',
         months: [6], desc: 'La nuit où Orihime et Hikoboshi se retrouvent. Écrivez votre vœu, les étoiles l\'exauceront peut-être.',
-        price: 250, cards: 5, guaranteedRare: true, bonusCurrency: 30,
+        price: 375, cards: 4, guaranteedRare: true, bonusCurrency: 30,
         boostedRarity: 'legendary', boostFactor: 1.8, visualClass: 'premium', seal: '星',
         cardBackMonth: 6,
     },
     {
         id: 'obon', name: 'Reliquaire d\'Obon', nameJp: 'お盆',
         months: [7], desc: 'Le retour des ancêtres. Les yūrei sont particulièrement actifs cette nuit-là...',
-        price: 300, cards: 5, guaranteedRare: true, bonusCurrency: 40,
+        price: 450, cards: 4, guaranteedRare: true, bonusCurrency: 40,
         boostedType: 'yurei', boostFactor: 3.0, visualClass: 'ultimate', seal: '盆',
         cardBackMonth: 7,
     },
     {
         id: 'tsukimi', name: 'Reliquaire du Tsukimi', nameJp: '月見',
         months: [8], desc: 'Contemplation de la pleine lune d\'automne. Tsukuyomi veille, et les probabilités mythiques s\'éveillent.',
-        price: 400, cards: 5, guaranteedRare: true, guaranteedEpic: true, bonusCurrency: 50,
+        price: 600, cards: 4, guaranteedRare: true, guaranteedEpic: true, bonusCurrency: 50,
         boostedRarity: 'mythic', boostFactor: 3.0, visualClass: 'ultimate', seal: '月',
         cardBackMonth: 8,
     },
     {
         id: 'autumn', name: 'Reliquaire des Érables', nameJp: '紅葉',
         months: [9, 10], desc: 'Les momiji rougissent. Les tsukumogami sortent de leur sommeil automnal.',
-        price: 250, cards: 5, guaranteedRare: true, bonusCurrency: 30,
+        price: 375, cards: 4, guaranteedRare: true, bonusCurrency: 30,
         boostedType: 'tsukumogami', boostFactor: 2.5, visualClass: 'premium', seal: '楓',
         cardBackMonth: 9,
     },
     {
         id: 'yearend', name: 'Reliquaire de Fin d\'Année', nameJp: '大晦日',
         months: [11], desc: 'Ōmisoka. On purge l\'ancienne année pour accueillir la nouvelle. Dernière chance de l\'an.',
-        price: 350, cards: 5, guaranteedRare: true, guaranteedEpic: true, bonusCurrency: 50,
+        price: 525, cards: 4, guaranteedRare: true, guaranteedEpic: true, bonusCurrency: 50,
         boostedRarity: 'legendary', boostFactor: 2.0, visualClass: 'ultimate', seal: '年',
         cardBackMonth: 11,
     },
@@ -549,42 +549,76 @@ const SEASONAL_PACKS = [
 const PACKS = [
     {
         id: 'standard', name: 'Reliquaire Standard', nameJp: '標準',
-        desc: 'Un reliquaire scellé contenant 5 esprits. Le choix des néophytes.',
-        price: 100, cards: 5, guaranteedRare: false, bonusCurrency: 0,
+        desc: 'Un reliquaire scellé contenant 4 esprits. Le choix des néophytes.',
+        price: 150, cards: 4, guaranteedRare: false, bonusCurrency: 0,
         visualClass: 'standard', seal: '封',
     },
     {
         id: 'premium', name: 'Reliquaire Précieux', nameJp: '貴重',
-        desc: '5 esprits dont au moins un Rare ou mieux. Pour les collectionneurs avertis.',
-        price: 250, cards: 5, guaranteedRare: true, bonusCurrency: 0,
+        desc: '4 esprits dont au moins un Rare ou mieux. Pour les collectionneurs avertis.',
+        price: 350, cards: 4, guaranteedRare: true, bonusCurrency: 0,
         visualClass: 'premium', seal: '貴',
     },
     {
         id: 'ultimate', name: 'Reliquaire Suprême', nameJp: '最高',
-        desc: '5 esprits dont au moins un Épique ou mieux. Les plus grands esprits y sont scellés.',
-        price: 500, cards: 5, guaranteedRare: true, guaranteedEpic: true, bonusCurrency: 50,
+        desc: '4 esprits dont au moins un Épique ou mieux. Les plus grands esprits y sont scellés.',
+        price: 600, cards: 4, guaranteedRare: true, guaranteedEpic: true, bonusCurrency: 30,
         visualClass: 'ultimate', seal: '極',
     },
 ];
 
 // ===== GAME CONFIG =====
-const DAILY_REWARD = 50;
+const DAILY_REWARD = 30;
 const STARTING_CURRENCY = 300;
 const PITY_LIMIT = 10;
-const MYTHIC_PITY_LIMIT = 30; // Guaranteed mythic after 30 packs without one
-const STREAK_BONUSES = { 3: 25, 7: 100, 14: 250, 30: 500 };
+const STREAK_BONUSES = { 3: 15, 7: 60, 14: 150, 30: 300 };
+
+// ===== BALANCE CONFIG (Config D) =====
+// Centralized multipliers for easy balance adjustments.
+// Apply these in game.js when processing rewards/income.
+const BALANCE_CONFIG = {
+    // Income multipliers
+    dailyQuestMult: 0.6,       // Applied to DAILY_QUESTS rewards (already adjusted in data)
+    weeklyQuestMult: 0.6,      // Applied to WEEKLY_QUESTS rewards (already adjusted in data)
+    weeklyChallengeMult: 0.6,  // Applied to weekly theme challenge rewards (already adjusted)
+    streakBonusMult: 0.6,      // Applied to STREAK_BONUSES (already adjusted in data)
+    bpCurrencyMult: 0.6,       // Applied to Battle Pass currency rewards at claim time
+    bpPackChance: 0.5,         // Probability that a BP pack reward actually grants a pack
+    bpFoilChance: 0.6,         // Probability that a BP foil reward is granted
+    eventCurrencyMult: 0.6,    // Applied to limited event currency rewards
+    bonusCurrencyMult: 0.6,    // Applied to pack bonusCurrency
+    levelRewardMult: 0.6,      // Applied to level-up currency rewards
+    milestoneRewardMult: 0.6,  // Applied to milestone rewards
+    // Stamina
+    staminaMax: 1,
+    staminaRegenMs: 24 * 60 * 60 * 1000, // 24 hours
+    // Mini-games
+    minigameDailyCap: 40,      // Per game, per day (was 80)
+};
+
+// ===== ADAPTIVE PITY SYSTEM =====
+// Pity thresholds scale with the number of cards in each rarity pool.
+// As new cards are added, pity adjusts automatically to maintain balance.
+function getPityLimits() {
+    const legendaryCount = CARDS.filter(c => c.rarity === 'legendary').length;
+    const mythicCount = CARDS.filter(c => c.rarity === 'mythic').length;
+    return {
+        legendary: 10 + Math.max(0, legendaryCount - 11) * 2,
+        mythic: 30 + Math.max(0, mythicCount - 3) * 10,
+    };
+}
 
 // ===== QUESTS =====
 const DAILY_QUESTS = [
-    { id: 'daily-packs', name: 'Ouverture Ritual', desc: 'Ouvre 3 packs', icon: '📦', target: 3, reward: 50, type: 'packsOpened' },
-    { id: 'daily-minigames', name: 'Esprit Festif', desc: 'Joue 2 mini-jeux', icon: '🎮', target: 2, reward: 40, type: 'minigamesPlayed' },
-    { id: 'daily-daily', name: 'Offrande Assidue', desc: 'Réclame l\'offrande quotidienne', icon: '🎁', target: 1, reward: 20, type: 'dailyClaimed' },
+    { id: 'daily-packs', name: 'Ouverture Ritual', desc: 'Ouvre 3 packs', icon: '📦', target: 3, reward: 30, type: 'packsOpened' },
+    { id: 'daily-minigames', name: 'Esprit Festif', desc: 'Joue 2 mini-jeux', icon: '🎮', target: 2, reward: 25, type: 'minigamesPlayed' },
+    { id: 'daily-daily', name: 'Offrande Assidue', desc: 'Réclame l\'offrande quotidienne', icon: '🎁', target: 1, reward: 12, type: 'dailyClaimed' },
 ];
 
 const WEEKLY_QUESTS = [
-    { id: 'weekly-packs', name: 'Grand Ritual', desc: 'Ouvre 20 packs cette semaine', icon: '📜', target: 20, reward: 300, type: 'packsOpened' },
-    { id: 'weekly-fusion', name: 'Alchimiste', desc: 'Fusionne 3 cartes cette semaine', icon: '⚗️', target: 3, reward: 200, type: 'fusionsDone' },
-    { id: 'weekly-minigames', name: 'Maître des Matsuri', desc: 'Gagne 400◈ aux mini-jeux cette semaine', icon: '🏆', target: 400, reward: 250, type: 'minigameEarnings' },
+    { id: 'weekly-packs', name: 'Grand Ritual', desc: 'Ouvre 20 packs cette semaine', icon: '📜', target: 20, reward: 180, type: 'packsOpened' },
+    { id: 'weekly-fusion', name: 'Alchimiste', desc: 'Fusionne 3 cartes cette semaine', icon: '⚗️', target: 3, reward: 120, type: 'fusionsDone' },
+    { id: 'weekly-minigames', name: 'Maître des Matsuri', desc: 'Gagne 400◈ aux mini-jeux cette semaine', icon: '🏆', target: 400, reward: 150, type: 'minigameEarnings' },
 ];
 
 // ===== ACHIEVEMENTS =====
@@ -667,35 +701,35 @@ const WEEKLY_THEMES = [
         id: 'yokai-week', name: 'Semaine du Yōkai', nameJp: '妖週間', icon: '👹',
         desc: 'Les yōkai sortent de l\'ombre. Taux de drop yōkai doublé !',
         boostedType: 'yokai', boostFactor: 2.0,
-        challenge: { desc: 'Invoque 5 yōkai différents', type: 'uniqueType', target: 'yokai', count: 5, reward: 300, xp: 50 },
+        challenge: { desc: 'Invoque 5 yōkai différents', type: 'uniqueType', target: 'yokai', count: 5, reward: 180, xp: 50 },
         color: '#9b59b6',
     },
     {
         id: 'kami-week', name: 'Semaine des Kami', nameJp: '神週間', icon: '⛩️',
         desc: 'Les divinités descendent sur terre. Taux de drop kami doublé !',
         boostedType: 'kami', boostFactor: 2.0,
-        challenge: { desc: 'Invoque 5 kami différents', type: 'uniqueType', target: 'kami', count: 5, reward: 300, xp: 50 },
+        challenge: { desc: 'Invoque 5 kami différents', type: 'uniqueType', target: 'kami', count: 5, reward: 180, xp: 50 },
         color: '#e8a33d',
     },
     {
         id: 'tsukumogami-week', name: 'Semaine des Tsukumogami', nameJp: '付喪神週間', icon: '🏮',
         desc: 'Les objets centenaires s\'éveillent. Taux de drop tsukumogami doublé !',
         boostedType: 'tsukumogami', boostFactor: 2.5,
-        challenge: { desc: 'Invoque 3 tsukumogami différents', type: 'uniqueType', target: 'tsukumogami', count: 3, reward: 250, xp: 50 },
+        challenge: { desc: 'Invoque 3 tsukumogami différents', type: 'uniqueType', target: 'tsukumogami', count: 3, reward: 150, xp: 50 },
         color: '#4a9e5c',
     },
     {
         id: 'yurei-week', name: 'Semaine des Yūrei', nameJp: '幽霊週間', icon: '👻',
         desc: 'Le voile entre les mondes s\'amincit. Taux de drop yūrei doublé !',
         boostedType: 'yurei', boostFactor: 2.5,
-        challenge: { desc: 'Invoque 3 yūrei différents', type: 'uniqueType', target: 'yurei', count: 3, reward: 250, xp: 50 },
+        challenge: { desc: 'Invoque 3 yūrei différents', type: 'uniqueType', target: 'yurei', count: 3, reward: 150, xp: 50 },
         color: '#4a7ebb',
     },
     {
         id: 'legendary-week', name: 'Semaine des Légendes', nameJp: '伝説週間', icon: '👑',
         desc: 'Les esprits les plus puissants se manifestent. Chance légendaire +50% !',
         boostedRarity: 'legendary', boostFactor: 1.5,
-        challenge: { desc: 'Ouvre 10 packs cette semaine', type: 'packsOpened', count: 10, reward: 400, xp: 50 },
+        challenge: { desc: 'Ouvre 10 packs cette semaine', type: 'packsOpened', count: 10, reward: 240, xp: 50 },
         color: '#e85555',
     },
 ];
