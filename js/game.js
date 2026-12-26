@@ -112,52 +112,73 @@ const Game = (() => {
 
     const RARITY_ORDER = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'];
 
-    // ---- Persistence ----
+    // ---- Persistence (powered by SaveSystem) ----
     function save() {
-        localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+        if (typeof SaveSystem !== 'undefined') {
+            SaveSystem.save(state);
+        } else {
+            localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+        }
     }
 
     function load() {
-        try {
-            const data = localStorage.getItem(SAVE_KEY);
-            if (data) {
-                const parsed = JSON.parse(data);
-                state = { ...state, ...parsed };
-                // Ensure nested objects exist
-                state.quests = state.quests || { daily: {}, weekly: {} };
-                state.stats = { ...state.stats, ...parsed.stats };
-                state.settings = { quickOpen: false, ...parsed.settings };
-                state.questProgress = state.questProgress || { date: null, packsOpened: 0, minigamesPlayed: 0, dailyClaimed: 0, fusionsDone: 0, minigameEarnings: 0 };
-                state.weeklyProgress = state.weeklyProgress || { weekStart: null, packsOpened: 0, fusionsDone: 0, minigameEarnings: 0 };
-                state.claimedAchievements = state.claimedAchievements || [];
-                state.viewedCards = state.viewedCards || [];
-                state.loginDays = state.loginDays || [];
-                state.foilCollection = state.foilCollection || {};
-                state.xp = state.xp || 0;
-                state.level = state.level || 1;
-                state.claimedLevelRewards = state.claimedLevelRewards || [];
-                state.weeklyChallenge = state.weeklyChallenge || { weekId: null, progress: 0, claimed: false };
-                state.codexRead = state.codexRead || [];
-                state.battlePass = state.battlePass || { seasonId: null, xp: 0, claimedTiers: [] };
-                state.eventData = state.eventData || { eventId: null, xp: 0, claimedRewards: [] };
-                state.titles = state.titles || [];
-                state.frames = state.frames || [];
-                state.mythicPityCounter = state.mythicPityCounter || 0;
-                // Remove deprecated dust field from old saves
-                delete state.dust;
-                if (!state.stats.firstPlayed) state.stats.firstPlayed = Date.now();
-            } else {
+        // Use SaveSystem if available, otherwise fallback to legacy
+        if (typeof SaveSystem !== 'undefined') {
+            const result = SaveSystem.load();
+            if (result.error) {
+                console.warn('Save load error:', result.error);
                 state.stats.firstPlayed = Date.now();
+                return;
             }
-            // Track today's login
-            const today = new Date().toISOString().slice(0, 10);
-            if (!state.loginDays.includes(today)) {
-                state.loginDays.push(today);
-                // Keep only last 365 days
-                if (state.loginDays.length > 365) state.loginDays = state.loginDays.slice(-365);
+            if (result.isNew) {
+                state.stats.firstPlayed = Date.now();
+            } else if (result.state) {
+                state = { ...state, ...result.state };
+                if (result.recovered) {
+                    setTimeout(() => toast('♻️ Sauvegarde récupérée depuis un backup', 'gold'), 1000);
+                }
             }
-        } catch (e) {
-            console.warn('Save load failed:', e);
+        } else {
+            // Legacy load
+            try {
+                const data = localStorage.getItem(SAVE_KEY);
+                if (data) {
+                    const parsed = JSON.parse(data);
+                    state = { ...state, ...parsed };
+                }
+            } catch (e) {
+                console.warn('Save load failed:', e);
+            }
+        }
+
+        // Ensure nested objects exist (works for both paths)
+        state.quests = state.quests || { daily: {}, weekly: {} };
+        state.stats = { ...state.stats };
+        state.settings = { quickOpen: false, ...state.settings };
+        state.questProgress = state.questProgress || { date: null, packsOpened: 0, minigamesPlayed: 0, dailyClaimed: 0, fusionsDone: 0, minigameEarnings: 0 };
+        state.weeklyProgress = state.weeklyProgress || { weekStart: null, packsOpened: 0, fusionsDone: 0, minigameEarnings: 0 };
+        state.claimedAchievements = state.claimedAchievements || [];
+        state.viewedCards = state.viewedCards || [];
+        state.loginDays = state.loginDays || [];
+        state.foilCollection = state.foilCollection || {};
+        state.xp = state.xp || 0;
+        state.level = state.level || 1;
+        state.claimedLevelRewards = state.claimedLevelRewards || [];
+        state.weeklyChallenge = state.weeklyChallenge || { weekId: null, progress: 0, claimed: false };
+        state.codexRead = state.codexRead || [];
+        state.battlePass = state.battlePass || { seasonId: null, xp: 0, claimedTiers: [] };
+        state.eventData = state.eventData || { eventId: null, xp: 0, claimedRewards: [] };
+        state.titles = state.titles || [];
+        state.frames = state.frames || [];
+        state.mythicPityCounter = state.mythicPityCounter || 0;
+        delete state.dust;
+        if (!state.stats.firstPlayed) state.stats.firstPlayed = Date.now();
+
+        // Track today's login
+        const today = new Date().toISOString().slice(0, 10);
+        if (!state.loginDays.includes(today)) {
+            state.loginDays.push(today);
+            if (state.loginDays.length > 365) state.loginDays = state.loginDays.slice(-365);
         }
     }
 
@@ -203,9 +224,16 @@ const Game = (() => {
 
     function doReset() {
         localStorage.removeItem(SAVE_KEY);
+        localStorage.removeItem(SAVE_KEY + '_tmp');
         localStorage.removeItem('kami_yokai_minigames_v1');
         localStorage.removeItem('kami_yokai_welcomed');
         localStorage.removeItem('kami_yokai_post_first_pack');
+        // Clear SaveSystem backups
+        localStorage.removeItem('kami_yokai_backup_recent');
+        localStorage.removeItem('kami_yokai_backup_hourly');
+        localStorage.removeItem('kami_yokai_backup_daily');
+        // Clear legacy backups
+        localStorage.removeItem('kami_yokai_backup_v1');
         state = {
             currency: STARTING_CURRENCY, collection: {}, lastDaily: null,
             streak: 0, pityCounter: 0, mythicPityCounter: 0, totalPacksOpened: 0,
@@ -274,45 +302,61 @@ const Game = (() => {
 
     // ---- Export / Import Save ----
     function exportSave() {
-        const data = JSON.stringify(state);
-        const encoded = btoa(unescape(encodeURIComponent(data)));
-        const code = `KYK-${encoded}`;
+        let code;
+        if (typeof SaveSystem !== 'undefined') {
+            code = SaveSystem.exportSave(state);
+        } else {
+            const data = JSON.stringify(state);
+            const encoded = btoa(unescape(encodeURIComponent(data)));
+            code = `KYK-${encoded}`;
+        }
         // Copy to clipboard
         navigator.clipboard?.writeText(code).then(() => {
             toast('Code de sauvegarde copié !', 'gold');
         }).catch(() => {
-            // Fallback: show in prompt
             prompt('Copie ce code de sauvegarde :', code);
         });
-        // Also show in a modal
         showSaveCodeModal(code);
     }
 
     function importSave(code) {
-        try {
-            if (!code.startsWith('KYK-')) throw new Error('Format invalide');
-            const encoded = code.slice(4);
-            const data = decodeURIComponent(escape(atob(encoded)));
-            const parsed = JSON.parse(data);
-            if (!parsed.collection || typeof parsed.currency !== 'number') {
-                throw new Error('Sauvegarde corrompue');
+        let result;
+        if (typeof SaveSystem !== 'undefined') {
+            result = SaveSystem.importSave(code);
+        } else {
+            // Legacy import
+            try {
+                if (!code.startsWith('KYK-')) throw new Error('Format invalide');
+                const encoded = code.slice(4);
+                const data = decodeURIComponent(escape(atob(encoded)));
+                const parsed = JSON.parse(data);
+                if (!parsed.collection || typeof parsed.currency !== 'number') {
+                    throw new Error('Sauvegarde corrompue');
+                }
+                result = { state: parsed };
+            } catch (e) {
+                result = { error: e.message };
             }
-            showConfirmModal(
-                'Importer cette sauvegarde ?<br>Ta collection actuelle sera <strong>remplacée</strong>.',
-                () => {
-                    state = { ...state, ...parsed };
-                    save();
-                    renderAll();
-                    toast('Sauvegarde importée avec succès !', 'gold');
-                    AudioEngine.milestone();
-                },
-                'Importer',
-                true
-            );
-        } catch (e) {
-            AudioEngine.error();
-            toast('Code de sauvegarde invalide', 'red');
         }
+
+        if (result.error) {
+            AudioEngine.error();
+            toast('Code invalide: ' + result.error, 'red');
+            return;
+        }
+
+        showConfirmModal(
+            'Importer cette sauvegarde ?<br>Ta collection actuelle sera <strong>remplacée</strong>.',
+            () => {
+                state = { ...state, ...result.state };
+                save();
+                renderAll();
+                toast('Sauvegarde importée avec succès !', 'gold');
+                AudioEngine.milestone();
+            },
+            'Importer',
+            true
+        );
     }
 
     function showSaveCodeModal(code) {
@@ -2911,41 +2955,47 @@ const Game = (() => {
         }
     }
 
-    // ---- Cloud Save / Backup Section ----
-    function renderCloudSaveSection() {
-        if (typeof CloudSave === 'undefined') return '';
+    // ---- Save System / Backup Section ----
+    function renderSaveSystemSection() {
+        if (typeof SaveSystem === 'undefined') return '';
 
-        const status = CloudSave.getStatus();
-        const backup = CloudSave.restoreFromBackup();
-        const hasBackup = !backup.error;
+        const backupInfo = SaveSystem.getBackupInfo();
+        const slots = [
+            { id: 'recent', label: 'Récent', icon: '🕐', desc: 'Toutes les 5 min' },
+            { id: 'hourly', label: 'Horaire', icon: '⏰', desc: 'Toutes les heures' },
+            { id: 'daily', label: 'Quotidien', icon: '📅', desc: 'Tous les jours' },
+        ];
 
         return `
             <div class="stats-section" style="grid-column:1/-1;">
-                <h3>☁️ Sauvegarde & Cloud</h3>
+                <h3>💾 Sauvegarde & Backups</h3>
                 <div class="stats-rows">
-                    <div class="stats-row"><span>Mode de sauvegarde</span><strong>${status.mode === 'cloud' ? '☁️ Cloud (Supabase)' : '💾 Local (navigateur)'}</strong></div>
-                    ${status.mode === 'cloud' ? `
-                        <div class="stats-row"><span>Statut</span><strong>${status.signedIn ? '✅ Connecté' : '❌ Non connecté'}</strong></div>
-                        ${status.lastSync ? `<div class="stats-row"><span>Dernière synchro</span><strong>${new Date(status.lastSync).toLocaleString('fr-FR')}</strong></div>` : ''}
-                    ` : ''}
-                    <div class="stats-row"><span>Backup automatique</span><strong>${hasBackup ? `✅ Disponible (${backup.ageText})` : '❌ Aucun'}</strong></div>
+                    <div class="stats-row"><span>Mode</span><strong>💾 Local sécurisé</strong></div>
+                    <div class="stats-row"><span>Intégrité</span><strong>🔐 Checksum FNV-1a</strong></div>
+                    <div class="stats-row"><span>Version save</span><strong>v${SaveSystem.SAVE_VERSION}</strong></div>
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px;">
-                    ${hasBackup ? `
-                        <button class="btn-secondary btn-sm" id="btn-restore-backup">♻️ Restaurer le backup</button>
-                    ` : ''}
-                    ${status.mode === 'cloud' && !status.signedIn ? `
-                        <button class="btn-primary btn-sm" id="btn-cloud-signin">☁️ Activer le cloud</button>
-                    ` : ''}
-                    ${status.mode === 'cloud' && status.signedIn ? `
-                        <button class="btn-secondary btn-sm" id="btn-cloud-sync">🔄 Synchroniser</button>
-                        <button class="btn-secondary btn-sm" id="btn-cloud-signout">Déconnexion</button>
-                    ` : ''}
+                    ${slots.map(slot => {
+                        const info = backupInfo[slot.id];
+                        const exists = info?.exists;
+                        const valid = info?.valid;
+                        return `
+                            <div style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 14px;background:var(--bg-tertiary);border:1px solid var(--border-subtle);border-radius:10px;min-width:100px;">
+                                <span style="font-size:20px;">${slot.icon}</span>
+                                <span style="font-size:11px;color:var(--text-secondary);">${slot.label}</span>
+                                <span style="font-size:10px;color:${exists && valid ? 'var(--rarity-uncommon)' : 'var(--text-dim)'};">
+                                    ${exists ? (valid ? info.ageText : '⚠️ Corrompu') : 'Vide'}
+                                </span>
+                                ${exists && valid ? `
+                                    <button class="btn-secondary btn-sm save-restore-btn" data-slot="${slot.id}" style="font-size:10px;padding:4px 10px;">Restaurer</button>
+                                ` : ''}
+                            </div>
+                        `;
+                    }).join('')}
                 </div>
                 <p style="color:var(--text-dim);font-size:11px;text-align:center;margin-top:8px;">
-                    ${status.mode === 'local'
-                        ? 'Backup local toutes les 30 min. Pour la synchro multi-appareils, configure Supabase (gratuit).'
-                        : 'Tes sauvegarde est synchronisée sur le cloud.'}
+                    Sauvegarde auto toutes les minutes + backups rotatifs.<br>
+                    Checksum détecte toute corruption ou modification.
                 </p>
             </div>
         `;
@@ -3069,7 +3119,7 @@ const Game = (() => {
                 </div>
             </div>
 
-            ${renderCloudSaveSection()}
+            ${renderSaveSystemSection()}
 
             ${typeof IMAGE_CREDITS !== 'undefined' ? `
             <div class="stats-section" style="grid-column:1/-1;">
@@ -3090,46 +3140,29 @@ const Game = (() => {
             ` : ''}
         `;
 
-        // Wire cloud save buttons
-        const btnRestore = document.getElementById('btn-restore-backup');
-        if (btnRestore) btnRestore.addEventListener('click', () => {
-            const backup = CloudSave.restoreFromBackup();
-            if (backup.error) { toast('Pas de backup disponible', 'red'); return; }
-            showConfirmModal(
-                `Restaurer le backup du <strong>${backup.ageText}</strong> ?<br>Ta collection actuelle sera remplacée.`,
-                () => {
-                    localStorage.setItem(SAVE_KEY, backup.data);
-                    load();
-                    renderAll();
-                    toast('✅ Backup restauré !', 'gold');
-                    AudioEngine.milestone();
-                },
-                'Restaurer',
-                true
-            );
-        });
-
-        const btnSignin = document.getElementById('btn-cloud-signin');
-        if (btnSignin) btnSignin.addEventListener('click', async () => {
-            const result = await CloudSave.signInAnonymously();
-            if (result.error) { toast('Erreur: ' + result.error, 'red'); return; }
-            toast('☁️ Cloud activé !', 'gold');
-            renderStats();
-        });
-
-        const btnSync = document.getElementById('btn-cloud-sync');
-        if (btnSync) btnSync.addEventListener('click', async () => {
-            const result = await CloudSave.uploadSave(state);
-            if (result.error) { toast('Erreur: ' + result.error, 'red'); return; }
-            toast('☁️ Synchronisé !', 'gold');
-            renderStats();
-        });
-
-        const btnSignout = document.getElementById('btn-cloud-signout');
-        if (btnSignout) btnSignout.addEventListener('click', async () => {
-            await CloudSave.signOut();
-            toast('Déconnecté du cloud', '');
-            renderStats();
+        // Wire save system backup buttons
+        document.querySelectorAll('.save-restore-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const slot = btn.dataset.slot;
+                const result = SaveSystem.restoreBackup(slot);
+                if (result.error) {
+                    toast('Erreur: ' + result.error, 'red');
+                    return;
+                }
+                const slotLabels = { recent: 'récent', hourly: 'horaire', daily: 'quotidien' };
+                showConfirmModal(
+                    `Restaurer le backup <strong>${slotLabels[slot]}</strong> ?<br>Ta collection actuelle sera remplacée.`,
+                    () => {
+                        state = { ...state, ...result.state };
+                        save();
+                        renderAll();
+                        toast('♻️ Backup restauré !', 'gold');
+                        AudioEngine.milestone();
+                    },
+                    'Restaurer',
+                    true
+                );
+            });
         });
     }
 
@@ -3485,8 +3518,10 @@ const Game = (() => {
         try {
             load();
             regenStamina();
-            if (typeof CloudSave !== 'undefined') {
-                CloudSave.init();
+            if (typeof SaveSystem !== 'undefined') {
+                SaveSystem.startAutoSave(() => state, 60000); // Auto-save every minute
+                SaveSystem.setupEmergencySave(() => state);
+                SaveSystem.rotateBackups(state);
             }
             MiniGames.init();
             initSekki();
