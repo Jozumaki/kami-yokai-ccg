@@ -45,7 +45,6 @@ const Game = (() => {
         },
         claimedAchievements: [],
         viewedCards: [],       // cards whose detail modal has been opened
-        packHistory: [],       // last 10 packs: { date, packName, cards: [ids], bestRarity }
         loginDays: [],         // 'YYYY-MM-DD' strings for login calendar
         questProgress: {          // today's progress counters
             date: null,
@@ -97,7 +96,6 @@ const Game = (() => {
                 state.weeklyProgress = state.weeklyProgress || { weekStart: null, packsOpened: 0, fusionsDone: 0, minigameEarnings: 0 };
                 state.claimedAchievements = state.claimedAchievements || [];
                 state.viewedCards = state.viewedCards || [];
-                state.packHistory = state.packHistory || [];
                 state.loginDays = state.loginDays || [];
                 if (!state.stats.firstPlayed) state.stats.firstPlayed = Date.now();
             } else {
@@ -170,7 +168,6 @@ const Game = (() => {
             settings: { quickOpen: false },
             claimedAchievements: [],
             viewedCards: [],
-            packHistory: [],
             loginDays: [new Date().toISOString().slice(0, 10)],
             questProgress: { date: null, packsOpened: 0, minigamesPlayed: 0, dailyClaimed: 0, fusionsDone: 0, minigameEarnings: 0 },
             weeklyProgress: { weekStart: null, packsOpened: 0, fusionsDone: 0, minigameEarnings: 0 },
@@ -701,17 +698,6 @@ const Game = (() => {
         }
 
         results.sort((a, b) => RARITY_ORDER.indexOf(a.rarity) - RARITY_ORDER.indexOf(b.rarity));
-
-        // Track pack history (keep last 10)
-        const bestRarity = results.length > 0 ? results[results.length - 1].rarity : 'common';
-        state.packHistory.unshift({
-            date: Date.now(),
-            packName: pack.name || 'Pack',
-            cardIds: results.map(c => c.id),
-            bestRarity,
-        });
-        if (state.packHistory.length > 10) state.packHistory = state.packHistory.slice(0, 10);
-
         return { cards: results, pityTriggered: pityTriggered && gotLegendary };
     }
 
@@ -1383,7 +1369,7 @@ const Game = (() => {
         return el;
     }
 
-    function showCardModal(card, owned = true) {
+    function showCardModal(card) {
         const modal = document.getElementById('card-modal');
         const cardContainer = document.getElementById('modal-card');
         const info = document.getElementById('modal-info');
@@ -1394,8 +1380,8 @@ const Game = (() => {
         const imageInfo = typeof CARD_IMAGES !== 'undefined' ? CARD_IMAGES[card.id] : null;
 
         // Track viewed cards for NEW indicator
-        if (owned && !state.viewedCards) state.viewedCards = [];
-        if (owned && !state.viewedCards.includes(card.id)) {
+        if (!state.viewedCards) state.viewedCards = [];
+        if (!state.viewedCards.includes(card.id)) {
             state.viewedCards.push(card.id);
             save();
         }
@@ -1404,14 +1390,13 @@ const Game = (() => {
         cardContainer.appendChild(createCardElement(card, { showCount: false, locked: false }));
 
         info.innerHTML = `
-            ${!owned ? '<div style="background:var(--bg-tertiary);border:1px solid var(--border-subtle);border-radius:8px;padding:10px 16px;margin-bottom:16px;text-align:center;color:var(--text-secondary);font-size:13px;">👁️ <strong>Aperçu</strong> — esprit pas encore invoqué</div>' : ''}
             <h3>${card.name}</h3>
             <div class="modal-name-jp">${card.nameJp} — ${type.name}</div>
             <div class="modal-rarity" style="background: ${rarity.color}22; color: ${rarity.color}; border: 1px solid ${rarity.color}44;">${rarity.name}</div>
             <p class="modal-desc">${card.desc}</p>
             <p class="modal-lore">${card.lore}</p>
             ${setInfo ? `<div class="modal-set">${setInfo.icon} Membre du set ${setInfo.name} (${setInfo.nameJp})</div>` : ''}
-            <div class="modal-count">${owned ? `Possédés : ×${count}` : '❌ Non possédé — ouvre des packs pour l\'invoquer !'}</div>
+            <div class="modal-count">Possédés : ×${count}</div>
             ${imageInfo ? `
                 <div class="modal-image-credit">
                     <div class="modal-credit-label">🖼️ Illustration</div>
@@ -1858,10 +1843,10 @@ const Game = (() => {
             grid.appendChild(createCardElement(card, {
                 locked: !owned,
                 isNew,
-                onClick: () => {
+                onClick: owned ? () => {
                     AudioEngine.click();
-                    showCardModal(card, owned);
-                },
+                    showCardModal(card);
+                } : undefined,
             }));
         });
     }
@@ -2314,32 +2299,6 @@ const Game = (() => {
         showForgeTab();
     }
 
-    // ---- Pack History ----
-    function renderPackHistory() {
-        if (!state.packHistory || state.packHistory.length === 0) return '';
-        return `
-            <div class="stats-section" style="grid-column:1/-1;">
-                <h3>📜 Derniers packs ouverts</h3>
-                <div style="display:flex;flex-direction:column;gap:8px;">
-                    ${state.packHistory.map(p => {
-                        const date = new Date(p.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-                        const rarityColors = { common: 'var(--rarity-common)', uncommon: 'var(--rarity-uncommon)', rare: 'var(--rarity-rare)', epic: 'var(--rarity-epic)', legendary: 'var(--rarity-legendary)', mythic: 'var(--rarity-mythic)' };
-                        const bestColor = rarityColors[p.bestRarity] || 'var(--text-secondary)';
-                        const cardNames = p.cardIds.map(id => getCard(id)?.name).filter(Boolean);
-                        return `
-                            <div style="display:flex;align-items:center;gap:12px;padding:8px 12px;background:var(--bg-tertiary);border-radius:8px;border:1px solid var(--border-subtle);font-size:12px;">
-                                <span style="color:var(--text-dim);min-width:120px;">${date}</span>
-                                <span style="color:var(--text-secondary);flex:1;">${p.packName}</span>
-                                <span style="color:var(--text-dim);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px;">${cardNames.join(', ')}</span>
-                                <span style="color:${bestColor};font-weight:600;font-size:11px;text-transform:uppercase;">${p.bestRarity}</span>
-                            </div>
-                        `;
-                    }).join('')}
-                </div>
-            </div>
-        `;
-    }
-
     // ---- Login Calendar ----
     function renderLoginCalendar() {
         const now = new Date();
@@ -2498,7 +2457,6 @@ const Game = (() => {
                     </div>
                 </div>
 
-                ${renderPackHistory()}
                 ${renderLoginCalendar()}
                 ${renderComparativeStats(completionPct, totalPulls)}
             </div>
