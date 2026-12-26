@@ -1209,15 +1209,21 @@ body::before {
     transition: transform 0.7s cubic-bezier(0.34, 1.2, 0.64, 1);
 }
 .flip-card.flipped .flip-card-inner { transform: rotateY(180deg); }
-/* Face painting is controlled by JavaScript via style.visibility, swapped at
-   the flip midpoint (350ms, when the card is edge-on). backface-visibility is
-   deliberately NOT used: nested 3D contexts (preserve-3d on .card-inner) make
-   it unreliable, letting the back bleed through the front. visibility does not
-   trigger layout, so the rotation stays smooth. */
+/* Face swap via opacity (compositor-driven, GPU-smooth) rather than
+   backface-visibility (unreliable with nested 3D contexts) or visibility
+   (prevents pre-rasterization, causing mid-animation jank). opacity:0 still
+   pre-composites the face, so showing it mid-rotation causes no frame drop.
+   The fade is delayed to ~0.28-0.43s, centered on the 0.35s midpoint where
+   the card is edge-on, making the swap imperceptible. opacity:0 fully hides
+   the back regardless of 3D context, guaranteeing no bleed-through. */
 .flip-card-face {
     position: absolute; inset: 0; border-radius: 12px;
+    transition: opacity 0.15s linear 0.28s;
 }
-.flip-card-front { transform: rotateY(180deg); }
+.flip-card .card-back { opacity: 1; }
+.flip-card.flipped .card-back { opacity: 0; }
+.flip-card .flip-card-front { opacity: 0; transform: rotateY(180deg); }
+.flip-card.flipped .flip-card-front { opacity: 1; }
 .flip-card-front .card { width: 100%; height: 100%; }
 
 /* ========== COLLECTION ========== */

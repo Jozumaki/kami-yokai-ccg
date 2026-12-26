@@ -3,18 +3,18 @@
    Offline-first caching for PWA support
    ================================================= */
 
-const CACHE_NAME = 'kami-yokai-v5';
+const CACHE_NAME = 'kami-yokai-v6';
 const STATIC_ASSETS = [
     './',
     './index.html',
-    './css/style.css',
-    './js/cards.js',
-    './js/images.js',
-    './js/sekki.js',
-    './js/audio.js',
-    './js/save-system.js',
-    './js/mini-games.js',
-    './js/game.js',
+    './css/style.css?v=6',
+    './js/cards.js?v=6',
+    './js/images.js?v=6',
+    './js/sekki.js?v=6',
+    './js/audio.js?v=6',
+    './js/save-system.js?v=6',
+    './js/mini-games.js?v=6',
+    './js/game.js?v=6',
     './manifest.json',
 ];
 
