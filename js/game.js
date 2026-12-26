@@ -84,8 +84,22 @@ const Game = (() => {
         },
     };
 
-    const STAMINA_MAX = BALANCE_CONFIG.staminaMax;
-    const STAMINA_REGEN_MS = BALANCE_CONFIG.staminaRegenMs;
+    // Safe access to BALANCE_CONFIG with fallbacks (in case of script load issues)
+    const BALANCE = (typeof BALANCE_CONFIG !== 'undefined') ? BALANCE_CONFIG : {
+        staminaMax: 1,
+        staminaRegenMs: 24 * 60 * 60 * 1000,
+        minigameDailyCap: 40,
+        bpCurrencyMult: 0.6,
+        bpPackChance: 0.5,
+        bpFoilChance: 0.6,
+        eventCurrencyMult: 0.6,
+        bonusCurrencyMult: 0.6,
+        levelRewardMult: 0.6,
+        milestoneRewardMult: 0.6,
+    };
+
+    const STAMINA_MAX = BALANCE.staminaMax;
+    const STAMINA_REGEN_MS = BALANCE.staminaRegenMs;
     let staminaTimerInterval = null;
 
     let currentView = 'shop';
@@ -516,7 +530,7 @@ const Game = (() => {
 
         state.claimedLevelRewards.push(level);
         if (reward.type === 'currency') {
-            const amount = Math.floor(reward.value * BALANCE_CONFIG.levelRewardMult);
+            const amount = Math.floor(reward.value * BALANCE.levelRewardMult);
             state.currency += amount;
             state.stats.totalEarned += amount;
         }
@@ -642,7 +656,7 @@ const Game = (() => {
         if (!reward) return false;
 
         state.battlePass.claimedTiers.push(tier);
-        applyReward(reward, BALANCE_CONFIG.bpCurrencyMult, BALANCE_CONFIG.bpPackChance, BALANCE_CONFIG.bpFoilChance);
+        applyReward(reward, BALANCE.bpCurrencyMult, BALANCE.bpPackChance, BALANCE.bpFoilChance);
         addBattlePassXP(BATTLE_PASS_XP_SOURCES.eventClaim);
         save();
         AudioEngine.milestone();
@@ -659,7 +673,7 @@ const Game = (() => {
                 const reward = BATTLE_PASS_REWARDS.find(r => r.tier === t);
                 if (reward) {
                     state.battlePass.claimedTiers.push(t);
-                    applyReward(reward, BALANCE_CONFIG.bpCurrencyMult, BALANCE_CONFIG.bpPackChance, BALANCE_CONFIG.bpFoilChance);
+                    applyReward(reward, BALANCE.bpCurrencyMult, BALANCE.bpPackChance, BALANCE.bpFoilChance);
                     count++;
                 }
             }
@@ -772,7 +786,7 @@ const Game = (() => {
         if (prog.xp < reward.xpRequired) return false;
 
         state.eventData.claimedRewards.push(rewardId);
-        applyReward(reward, BALANCE_CONFIG.eventCurrencyMult, 1.0, 1.0);
+        applyReward(reward, BALANCE.eventCurrencyMult, 1.0, 1.0);
         addBattlePassXP(BATTLE_PASS_XP_SOURCES.eventClaim);
         save();
         AudioEngine.milestone();
@@ -1205,7 +1219,7 @@ const Game = (() => {
             addXP(XP_SOURCES.packOpen);
             addBattlePassXP(BATTLE_PASS_XP_SOURCES.packOpen);
             addEventXP(20);
-            if (pack.bonusCurrency) state.currency += Math.floor(pack.bonusCurrency * BALANCE_CONFIG.bonusCurrencyMult);
+            if (pack.bonusCurrency) state.currency += Math.floor(pack.bonusCurrency * BALANCE.bonusCurrencyMult);
             // Track rarity pulls and foil cards
             cards.forEach((c, i) => {
                 if (c.rarity === 'legendary') state.stats.legendaryPulled++;
@@ -1263,7 +1277,7 @@ const Game = (() => {
                 addXP(XP_SOURCES.packOpen);
                 addBattlePassXP(BATTLE_PASS_XP_SOURCES.packOpen);
                 addEventXP(20);
-                if (pack.bonusCurrency) state.currency += Math.floor(pack.bonusCurrency * BALANCE_CONFIG.bonusCurrencyMult);
+                if (pack.bonusCurrency) state.currency += Math.floor(pack.bonusCurrency * BALANCE.bonusCurrencyMult);
                 cards.forEach((c, i) => {
                     if (c.rarity === 'legendary') state.stats.legendaryPulled++;
                     if (c.rarity === 'mythic') state.stats.mythicPulled++;
@@ -1388,7 +1402,7 @@ const Game = (() => {
             updateCurrencyDisplay();
             renderAll();
             if (pack.bonusCurrency) {
-                toast(`+${Math.floor(pack.bonusCurrency * BALANCE_CONFIG.bonusCurrencyMult)} ◈ bonus`, 'gold');
+                toast(`+${Math.floor(pack.bonusCurrency * BALANCE.bonusCurrencyMult)} ◈ bonus`, 'gold');
                 bumpCurrency();
             }
             showPostFirstPackGuidance();
@@ -1527,7 +1541,7 @@ const Game = (() => {
             updateCurrencyDisplay();
             renderAll();
             if (pack.bonusCurrency) {
-                toast(`+${Math.floor(pack.bonusCurrency * BALANCE_CONFIG.bonusCurrencyMult)} ◈ bonus`, 'gold');
+                toast(`+${Math.floor(pack.bonusCurrency * BALANCE.bonusCurrencyMult)} ◈ bonus`, 'gold');
                 bumpCurrency();
             }
             showPostFirstPackGuidance();
@@ -1722,7 +1736,7 @@ const Game = (() => {
         if (!m.check(state)) return;
 
         state.claimedMilestones.push(id);
-        const milestoneReward = Math.floor(m.reward * BALANCE_CONFIG.milestoneRewardMult);
+        const milestoneReward = Math.floor(m.reward * BALANCE.milestoneRewardMult);
         state.currency += milestoneReward;
         save();
         updateCurrencyDisplay();
@@ -2407,7 +2421,7 @@ const Game = (() => {
             const claimable = completed && !claimed;
             const cls = claimed ? 'completed' : claimable ? 'claimable' : '';
             const icon = claimed ? '✅' : claimable ? '🎁' : m.icon;
-            const displayReward = Math.floor(m.reward * BALANCE_CONFIG.milestoneRewardMult);
+            const displayReward = Math.floor(m.reward * BALANCE.milestoneRewardMult);
             return `
                 <div class="milestone-item ${cls}" data-id="${m.id}" title="${m.desc} — Récompense : ${displayReward}◈">
                     <span>${icon}</span><span>${m.name}</span>
@@ -3279,18 +3293,7 @@ const Game = (() => {
 
     // ---- Init ----
     function init() {
-        load();
-        regenStamina();
-        MiniGames.init();
-        initSekki();
-        initParticles();
-        initNav();
-        renderAll();
-        checkSetCompletion();
-        startStaminaTimer();
-        startPlayTimeTracking();
-        showWelcomeIfNew();
-
+        // --- Wire header buttons FIRST so they always work ---
         document.getElementById('btn-reset').addEventListener('click', reset);
         document.getElementById('btn-help').addEventListener('click', () => {
             AudioEngine.click();
@@ -3303,6 +3306,10 @@ const Game = (() => {
             btn.title = enabled ? 'Couper le son' : 'Activer le son';
             localStorage.setItem('kami_yokai_muted', enabled ? '0' : '1');
             if (enabled) AudioEngine.click();
+        });
+        document.getElementById('btn-save').addEventListener('click', () => {
+            AudioEngine.click();
+            exportSave();
         });
         // Restore mute state
         if (localStorage.getItem('kami_yokai_muted') === '1') {
@@ -3323,13 +3330,29 @@ const Game = (() => {
                 }
             }
         });
+
+        // --- Now load game state and render ---
+        try {
+            load();
+            regenStamina();
+            MiniGames.init();
+            initSekki();
+            initParticles();
+            initNav();
+            renderAll();
+            checkSetCompletion();
+            startStaminaTimer();
+            startPlayTimeTracking();
+            showWelcomeIfNew();
+        } catch (e) {
+            console.error('Init error:', e);
+            // Continue wiring remaining buttons even if render fails
+        }
+
+        // --- Wire remaining buttons (outside try so they always work) ---
         document.getElementById('btn-odds').addEventListener('click', () => {
             AudioEngine.click();
             showOddsModal();
-        });
-        document.getElementById('btn-save').addEventListener('click', () => {
-            AudioEngine.click();
-            exportSave();
         });
         document.getElementById('modal-close').addEventListener('click', () => {
             AudioEngine.click();

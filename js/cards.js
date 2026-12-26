@@ -570,7 +570,6 @@ const PACKS = [
 // ===== GAME CONFIG =====
 const DAILY_REWARD = 30;
 const STARTING_CURRENCY = 300;
-const PITY_LIMIT = 10;
 const STREAK_BONUSES = { 3: 15, 7: 60, 14: 150, 30: 300 };
 
 // ===== BALANCE CONFIG (Config D) =====
