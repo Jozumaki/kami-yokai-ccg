@@ -1210,8 +1210,11 @@ body::before {
 }
 .flip-card.flipped .flip-card-inner { transform: rotateY(180deg); }
 /* Standard flip card pattern: backface-visibility handles face culling.
-   Children are flattened into each face's plane (default transform-style: flat),
-   so the whole subtree is hidden when the face's backface is showing. */
+   CRITICAL: .card-inner has transform-style: preserve-3d (for the collection
+   tilt effect), which creates a NESTED 3D rendering context that escapes the
+   parent's backface culling — the back face bleeds through the front.
+   Fix: flatten the card subtree inside flip cards only. The collection grid
+   (outside .flip-card) keeps its preserve-3d tilt effect untouched. */
 .flip-card-face {
     position: absolute; inset: 0; border-radius: 12px;
     backface-visibility: hidden;
@@ -1219,6 +1222,10 @@ body::before {
 }
 .flip-card-front { transform: rotateY(180deg); }
 .flip-card-front .card { width: 100%; height: 100%; }
+.flip-card-front .card,
+.flip-card-front .card-inner {
+    transform-style: flat;
+}
 
 /* ========== COLLECTION ========== */
 .collection-filters { display: flex; justify-content: center; gap: 8px; margin-bottom: 24px; flex-wrap: wrap; }
