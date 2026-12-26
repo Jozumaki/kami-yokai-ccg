@@ -52,6 +52,10 @@
                     <span class="streak-flame">🔥</span>
                     <span id="streak-count">0</span> jours
                 </div>
+                <div class="level-display" id="level-display" title="Niveau de collectionneur">
+                    <span class="level-badge" id="level-badge">1</span>
+                    <div class="level-xp-bar"><div class="level-xp-fill" id="level-xp-fill"></div></div>
+                </div>
                 <div class="currency-display" id="currency-display" title="Orbes Spirituelles — monnaie du jeu, 100% gratuite">
                     <span class="currency-icon">◈</span>
                     <span id="currency-amount">0</span>
@@ -80,6 +84,7 @@
                     <p>Acquiers des reliquaires pour invoquer kami et yokai</p>
                 </div>
                 <div id="seasonal-banner"></div>
+                <div id="weekly-banner"></div>
                 <div class="packs-grid" id="packs-grid"></div>
                 <div style="text-align:center;margin-top:32px;">
                     <button class="btn-secondary" id="btn-odds">📊 Voir les probabilités</button>
@@ -95,6 +100,7 @@
                 <div class="sub-tab-bar" id="collection-subtabs">
                     <button class="sub-tab-btn active" data-subtab="cards">🃏 Cartes</button>
                     <button class="sub-tab-btn" data-subtab="sets">🍀 Sets</button>
+                    <button class="sub-tab-btn" data-subtab="codex">📖 Codex</button>
                 </div>
                 <div id="collection-subtab-cards">
                     <div class="collection-progress" id="collection-progress"></div>
@@ -105,6 +111,9 @@
                 </div>
                 <div id="collection-subtab-sets" class="hidden">
                     <div id="sets-container"></div>
+                </div>
+                <div id="collection-subtab-codex" class="hidden">
+                    <div id="codex-container"></div>
                 </div>
             </section>
 

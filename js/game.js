@@ -46,6 +46,17 @@ const Game = (() => {
         claimedAchievements: [],
         viewedCards: [],       // cards whose detail modal has been opened
         loginDays: [],         // 'YYYY-MM-DD' strings for login calendar
+        // New systems: Foil, Levels, Weekly Challenges, Codex
+        foilCollection: {},    // { cardId: count } — holographic variants
+        xp: 0,                 // collector XP
+        level: 1,              // collector level (1-50)
+        claimedLevelRewards: [], // levels whose reward has been claimed
+        weeklyChallenge: {     // current weekly themed challenge progress
+            weekId: null,      // identifier for the current week
+            progress: 0,       // progress towards the challenge goal
+            claimed: false,    // whether reward has been claimed
+        },
+        codexRead: [],         // card IDs whose codex entry has been read
         questProgress: {          // today's progress counters
             date: null,
             packsOpened: 0,
@@ -68,7 +79,7 @@ const Game = (() => {
 
     let currentView = 'shop';
     let collectionFilter = 'all';
-    let collectionSubTab = 'cards';   // 'cards' | 'sets'
+    let collectionSubTab = 'cards';   // 'cards' | 'sets' | 'codex'
     let atelierSubTab = 'fusion';      // 'fusion' | 'forge'
     let altarCardId = null;
     let isOpening = false;
@@ -97,6 +108,12 @@ const Game = (() => {
                 state.claimedAchievements = state.claimedAchievements || [];
                 state.viewedCards = state.viewedCards || [];
                 state.loginDays = state.loginDays || [];
+                state.foilCollection = state.foilCollection || {};
+                state.xp = state.xp || 0;
+                state.level = state.level || 1;
+                state.claimedLevelRewards = state.claimedLevelRewards || [];
+                state.weeklyChallenge = state.weeklyChallenge || { weekId: null, progress: 0, claimed: false };
+                state.codexRead = state.codexRead || [];
                 if (!state.stats.firstPlayed) state.stats.firstPlayed = Date.now();
             } else {
                 state.stats.firstPlayed = Date.now();
@@ -169,6 +186,12 @@ const Game = (() => {
             claimedAchievements: [],
             viewedCards: [],
             loginDays: [new Date().toISOString().slice(0, 10)],
+            foilCollection: {},
+            xp: 0,
+            level: 1,
+            claimedLevelRewards: [],
+            weeklyChallenge: { weekId: null, progress: 0, claimed: false },
+            codexRead: [],
             questProgress: { date: null, packsOpened: 0, minigamesPlayed: 0, dailyClaimed: 0, fusionsDone: 0, minigameEarnings: 0 },
             weeklyProgress: { weekStart: null, packsOpened: 0, fusionsDone: 0, minigameEarnings: 0 },
         };
@@ -404,6 +427,154 @@ const Game = (() => {
         return { owned, total: set.cardIds.length, complete: owned === set.cardIds.length };
     }
 
+    // ===== FOIL SYSTEM (A) =====
+    function rollFoil() {
+        return Math.random() < FOIL_CHANCE;
+    }
+
+    function ownedFoilCount(cardId) {
+        return state.foilCollection[cardId] || 0;
+    }
+
+    function addFoilCard(cardId) {
+        state.foilCollection[cardId] = ownedFoilCount(cardId) + 1;
+    }
+
+    function totalFoilCards() {
+        return Object.values(state.foilCollection).reduce((a, b) => a + b, 0);
+    }
+
+    function uniqueFoilCards() {
+        return Object.keys(state.foilCollection).length;
+    }
+
+    // ===== COLLECTOR LEVELS (B) =====
+    function addXP(amount, reason = '') {
+        if (amount <= 0) return;
+        const oldLevel = state.level;
+        state.xp += amount;
+
+        // Check for level ups
+        while (state.level < LEVEL_MAX && state.xp >= getTotalXPForLevel(state.level + 1)) {
+            state.level++;
+        }
+
+        if (state.level > oldLevel) {
+            AudioEngine.milestone();
+            toast(`🎖️ Niveau ${state.level} atteint !`, 'gold');
+            // Check if this level has a reward
+            const reward = getLevelReward(state.level);
+            if (reward) {
+                setTimeout(() => {
+                    toast(`Récompense de niveau : ${reward.label}`, 'gold');
+                }, 500);
+            }
+        }
+        save();
+    }
+
+    function getXPProgress() {
+        const currentLevelXP = getTotalXPForLevel(state.level);
+        const nextLevelXP = getTotalXPForLevel(state.level + 1);
+        const xpInLevel = state.xp - currentLevelXP;
+        const xpNeeded = nextLevelXP - currentLevelXP;
+        return {
+            current: xpInLevel,
+            needed: xpNeeded,
+            percent: Math.min(100, (xpInLevel / xpNeeded) * 100),
+            level: state.level,
+            totalXP: state.xp,
+        };
+    }
+
+    function claimLevelReward(level) {
+        if (state.claimedLevelRewards.includes(level)) return false;
+        const reward = getLevelReward(level);
+        if (!reward) return false;
+        if (state.level < level) return false;
+
+        state.claimedLevelRewards.push(level);
+        if (reward.type === 'currency') {
+            state.currency += reward.value;
+            state.stats.totalEarned += reward.value;
+        }
+        save();
+        AudioEngine.purchase();
+        toast(`🎁 Récompense niveau ${level} : ${reward.label}`, 'gold');
+        renderAll();
+        return true;
+    }
+
+    // ===== WEEKLY CHALLENGES (C) =====
+    function getCurrentWeekId() {
+        const now = new Date();
+        const start = new Date(now.getFullYear(), 0, 1);
+        const days = Math.floor((now - start) / (24 * 60 * 60 * 1000));
+        const weekNum = Math.ceil((days + start.getDay() + 1) / 7);
+        return `${now.getFullYear()}-W${weekNum}`;
+    }
+
+    function checkWeeklyChallenge() {
+        const weekId = getCurrentWeekId();
+        if (state.weeklyChallenge.weekId !== weekId) {
+            state.weeklyChallenge = { weekId, progress: 0, claimed: false };
+            save();
+        }
+        return getWeeklyTheme();
+    }
+
+    function getWeeklyChallengeProgress() {
+        const theme = checkWeeklyChallenge();
+        const challenge = theme.challenge;
+        let progress = 0;
+
+        if (challenge.type === 'uniqueType') {
+            progress = CARDS.filter(c => c.type === challenge.target && ownedCount(c.id) > 0).length;
+        } else if (challenge.type === 'packsOpened') {
+            progress = state.weeklyProgress?.packsOpened || 0;
+        }
+
+        return {
+            theme,
+            progress: Math.min(progress, challenge.count),
+            target: challenge.count,
+            complete: progress >= challenge.count,
+            claimed: state.weeklyChallenge.claimed,
+            percent: Math.min(100, (progress / challenge.count) * 100),
+        };
+    }
+
+    function claimWeeklyChallenge() {
+        const prog = getWeeklyChallengeProgress();
+        if (!prog.complete || prog.claimed) return false;
+
+        state.weeklyChallenge.claimed = true;
+        state.currency += prog.theme.challenge.reward;
+        state.stats.totalEarned += prog.theme.challenge.reward;
+        addXP(prog.theme.challenge.xp, 'weeklyChallenge');
+        save();
+        AudioEngine.milestone();
+        toast(`🏆 Défi hebdo complété ! +${prog.theme.challenge.reward}◈`, 'gold');
+        renderAll();
+        return true;
+    }
+
+    // ===== CODEX (D) =====
+    function markCodexRead(cardId) {
+        if (!state.codexRead.includes(cardId)) {
+            state.codexRead.push(cardId);
+            save();
+        }
+    }
+
+    function getCodexProgress() {
+        return {
+            read: state.codexRead.length,
+            total: CARDS.length,
+            percent: Math.round((state.codexRead.length / CARDS.length) * 100),
+        };
+    }
+
     // ---- Quest helpers ----
     function getWeekStart() {
         const now = new Date();
@@ -469,6 +640,7 @@ const Game = (() => {
 
         state.currency += quest.reward;
         state.stats.totalEarned += quest.reward;
+        addXP(XP_SOURCES.questComplete);
         save();
         updateCurrencyDisplay();
         bumpCurrency();
@@ -526,6 +698,7 @@ const Game = (() => {
         state.collection[cardId] = 1;
         if (!state.seenCards.includes(cardId)) state.seenCards.push(cardId);
         state.stats.cardsCrafted++;
+        addXP(XP_SOURCES.craft);
         save();
         AudioEngine.fusion();
         screenFlash('gold');
@@ -624,10 +797,19 @@ const Game = (() => {
     function rollCard(guaranteedMin = null, pack = null) {
         let rarityId;
 
-        // Seasonal rarity boost
+        // Combine pack boost with weekly theme boost
+        const weeklyTheme = getWeeklyTheme();
         let rarityBoost = null;
+        let typeBoost = null;
+        let boostFactor = 1;
+
         if (pack && pack.boostedRarity) {
             rarityBoost = pack.boostedRarity;
+            boostFactor = Math.max(boostFactor, pack.boostFactor || 1);
+        }
+        if (weeklyTheme.boostedRarity) {
+            rarityBoost = weeklyTheme.boostedRarity;
+            boostFactor = Math.max(boostFactor, weeklyTheme.boostFactor || 1);
         }
 
         if (guaranteedMin) {
@@ -641,26 +823,31 @@ const Game = (() => {
                 if (roll <= 0) { rarityId = pool[i]; break; }
             }
             rarityId = rarityId || pool[0];
-        } else if (rarityBoost && Math.random() < Math.min(0.15, 0.04 * (pack.boostFactor || 1))) {
-            // Seasonal boost: small flat chance to roll the boosted rarity directly
-            // Capped at 15% to keep game balance (was 0.3 * factor = up to 90%, way too high)
+        } else if (rarityBoost && Math.random() < Math.min(0.15, 0.04 * boostFactor)) {
             rarityId = rarityBoost;
         } else {
             rarityId = rollRarity();
         }
 
-        // Seasonal card/type boost: re-roll within pool with weighted preference
-        if (pack && (pack.boostedType || pack.boostedCards)) {
+        // Card/type boost: pack boost + weekly theme boost
+        const boostedType = (pack && pack.boostedType) || weeklyTheme.boostedType;
+        const boostedCards = pack && pack.boostedCards;
+        const typeFactor = Math.max(
+            (pack && pack.boostedType) ? (pack.boostFactor || 1) : 0,
+            weeklyTheme.boostedType ? (weeklyTheme.boostFactor || 1) : 0
+        );
+
+        if (boostedType || boostedCards) {
             let pool = cardsByRarity(rarityId);
-            if (pack.boostedCards && pack.boostedCards.length > 0) {
-                const boosted = pool.filter(c => pack.boostedCards.includes(c.id));
+            if (boostedCards && boostedCards.length > 0) {
+                const boosted = pool.filter(c => boostedCards.includes(c.id));
                 if (boosted.length > 0 && Math.random() < Math.min(0.25, 0.08 * (pack.boostFactor || 1))) {
                     return boosted[Math.floor(Math.random() * boosted.length)];
                 }
             }
-            if (pack.boostedType) {
-                const boosted = pool.filter(c => c.type === pack.boostedType);
-                if (boosted.length > 0 && Math.random() < Math.min(0.20, 0.06 * (pack.boostFactor || 1))) {
+            if (boostedType) {
+                const boosted = pool.filter(c => c.type === boostedType);
+                if (boosted.length > 0 && Math.random() < Math.min(0.20, 0.06 * typeFactor)) {
                     return boosted[Math.floor(Math.random() * boosted.length)];
                 }
             }
@@ -672,6 +859,7 @@ const Game = (() => {
 
     function openPackCards(pack) {
         const results = [];
+        const foilResults = [];
         const pityTriggered = state.pityCounter >= PITY_LIMIT - 1;
         let gotLegendary = false;
 
@@ -688,7 +876,11 @@ const Game = (() => {
                 card = rollCard(null, pack);
             }
             if (['legendary', 'mythic'].includes(card.rarity)) gotLegendary = true;
+
+            // Roll for foil variant
+            const isFoil = rollFoil();
             results.push(card);
+            foilResults.push(isFoil);
         }
 
         if (gotLegendary) {
@@ -697,8 +889,15 @@ const Game = (() => {
             state.pityCounter++;
         }
 
-        results.sort((a, b) => RARITY_ORDER.indexOf(a.rarity) - RARITY_ORDER.indexOf(b.rarity));
-        return { cards: results, pityTriggered: pityTriggered && gotLegendary };
+        // Sort by rarity, keeping foil flags aligned
+        const combined = results.map((card, i) => ({ card, foil: foilResults[i] }));
+        combined.sort((a, b) => RARITY_ORDER.indexOf(a.card.rarity) - RARITY_ORDER.indexOf(b.card.rarity));
+
+        return {
+            cards: combined.map(c => c.card),
+            foils: combined.map(c => c.foil),
+            pityTriggered: pityTriggered && gotLegendary,
+        };
     }
 
     // ---- Juice helpers ----
@@ -815,18 +1014,20 @@ const Game = (() => {
 
         // Quick open mode: skip animation, go straight to reveal
         if (state.settings.quickOpen) {
-            const { cards, pityTriggered } = openPackCards(pack);
+            const { cards, foils, pityTriggered } = openPackCards(pack);
             state.totalPacksOpened++;
             trackQuest('packsOpened', 1);
+            addXP(XP_SOURCES.packOpen);
             if (pack.bonusCurrency) state.currency += pack.bonusCurrency;
-            // Track rarity pulls
-            cards.forEach(c => {
+            // Track rarity pulls and foil cards
+            cards.forEach((c, i) => {
                 if (c.rarity === 'legendary') state.stats.legendaryPulled++;
                 if (c.rarity === 'mythic') state.stats.mythicPulled++;
                 if (c.rarity === 'epic') state.stats.epicPulled++;
+                if (foils[i]) addFoilCard(c.id);
             });
             save();
-            revealCardsQuick(cards, pack, pityTriggered);
+            revealCardsQuick(cards, pack, pityTriggered, foils);
             return;
         }
 
@@ -869,17 +1070,19 @@ const Game = (() => {
 
             setTimeout(() => {
                 overlay.classList.add('hidden');
-                const { cards, pityTriggered } = openPackCards(pack);
+                const { cards, foils, pityTriggered } = openPackCards(pack);
                 state.totalPacksOpened++;
                 trackQuest('packsOpened', 1);
+                addXP(XP_SOURCES.packOpen);
                 if (pack.bonusCurrency) state.currency += pack.bonusCurrency;
-                cards.forEach(c => {
+                cards.forEach((c, i) => {
                     if (c.rarity === 'legendary') state.stats.legendaryPulled++;
                     if (c.rarity === 'mythic') state.stats.mythicPulled++;
                     if (c.rarity === 'epic') state.stats.epicPulled++;
+                    if (foils[i]) addFoilCard(c.id);
                 });
                 save();
-                revealCardsFaceDown(cards, pack, pityTriggered);
+                revealCardsFaceDown(cards, pack, pityTriggered, foils);
             }, reducedMotion ? 100 : 700);
 
             packVisual.removeEventListener('click', handleClick);
@@ -907,7 +1110,7 @@ const Game = (() => {
     }
 
     // ---- Quick Open reveal (all cards at once) ----
-    function revealCardsQuick(cards, pack, pityTriggered) {
+    function revealCardsQuick(cards, pack, pityTriggered, foils = []) {
         const overlay = document.getElementById('reveal-overlay');
         const container = document.getElementById('reveal-cards');
         const continueBtn = document.getElementById('reveal-continue');
@@ -927,8 +1130,11 @@ const Game = (() => {
 
         const newCards = [];
         let bestRarity = 'common';
+        let hasFoil = false;
 
         cards.forEach((card, i) => {
+            const isFoil = foils[i] || false;
+            if (isFoil) hasFoil = true;
             const isNew = ownedCount(card.id) === 0 && !state.seenCards.includes(card.id);
             state.collection[card.id] = ownedCount(card.id) + 1;
             if (isNew) {
@@ -940,10 +1146,16 @@ const Game = (() => {
             }
 
             const wrapper = document.createElement('div');
-            wrapper.className = `reveal-card-wrapper ${['epic','legendary','mythic'].includes(card.rarity) ? card.rarity + '-reveal' : ''}`;
+            wrapper.className = `reveal-card-wrapper ${['epic','legendary','mythic'].includes(card.rarity) ? card.rarity + '-reveal' : ''}${isFoil ? ' foil-reveal' : ''}`;
             wrapper.style.animationDelay = `${i * 0.08}s`;
-            wrapper.appendChild(createCardElement(card, { showCount: false }));
+            wrapper.appendChild(createCardElement(card, { showCount: false, foil: isFoil }));
 
+            if (isFoil) {
+                const foilBadge = document.createElement('div');
+                foilBadge.className = 'reveal-foil-badge';
+                foilBadge.textContent = '✨ FOIL';
+                wrapper.appendChild(foilBadge);
+            }
             if (isNew) {
                 const badge = document.createElement('div');
                 badge.className = 'reveal-new-badge';
@@ -955,6 +1167,9 @@ const Game = (() => {
 
         save();
         AudioEngine.cardReveal(bestRarity);
+        if (hasFoil) {
+            setTimeout(() => AudioEngine.milestone(), 300);
+        }
 
         if (bestRarity === 'mythic') {
             screenFlash('red');
@@ -992,7 +1207,7 @@ const Game = (() => {
     }
 
     // ---- Face-down reveal ----
-    function revealCardsFaceDown(cards, pack, pityTriggered) {
+    function revealCardsFaceDown(cards, pack, pityTriggered, foils = []) {
         const overlay = document.getElementById('reveal-overlay');
         const container = document.getElementById('reveal-cards');
         const continueBtn = document.getElementById('reveal-continue');
@@ -1015,9 +1230,10 @@ const Game = (() => {
         const cardBackMonth = pack.cardBackMonth !== undefined ? pack.cardBackMonth : null;
 
         cards.forEach((card, i) => {
+            const isFoil = foils[i] || false;
             const isNew = ownedCount(card.id) === 0 && !state.seenCards.includes(card.id);
             const wrapper = document.createElement('div');
-            wrapper.className = 'reveal-card-wrapper';
+            wrapper.className = `reveal-card-wrapper${isFoil ? ' foil-reveal' : ''}`;
             wrapper.style.animationDelay = `${i * 0.15}s`;
 
             const flipCard = document.createElement('div');
@@ -1029,12 +1245,19 @@ const Game = (() => {
 
             const front = document.createElement('div');
             front.className = 'flip-card-face flip-card-front';
-            front.appendChild(createCardElement(card, { showCount: false }));
+            front.appendChild(createCardElement(card, { showCount: false, foil: isFoil }));
             flipInner.appendChild(front);
 
             flipCard.appendChild(flipInner);
             wrapper.appendChild(flipCard);
 
+            if (isFoil) {
+                const foilBadge = document.createElement('div');
+                foilBadge.className = 'reveal-foil-badge';
+                foilBadge.textContent = '✨ FOIL';
+                foilBadge.style.display = 'none';
+                wrapper.appendChild(foilBadge);
+            }
             if (isNew) {
                 const badge = document.createElement('div');
                 badge.className = 'reveal-new-badge';
@@ -1178,6 +1401,7 @@ const Game = (() => {
 
         state.stats.fusionsDone++;
         trackQuest('fusionsDone', 1);
+        addXP(XP_SOURCES.fusion);
 
         const newCard = rollCardOfRarity(nextRarity);
         const isNew = ownedCount(newCard.id) === 0 && !state.seenCards.includes(newCard.id);
@@ -1281,6 +1505,7 @@ const Game = (() => {
         state.currency += reward;
         state.stats.totalEarned += reward;
         trackQuest('dailyClaimed', 1);
+        addXP(XP_SOURCES.dailyClaim);
         save();
         updateCurrencyDisplay();
         bumpCurrency();
@@ -1315,10 +1540,11 @@ const Game = (() => {
 
     // ---- UI: Card element ----
     function createCardElement(card, opts = {}) {
-        const { showCount = true, locked = false, onClick = null, isNew = false } = opts;
+        const { showCount = true, locked = false, onClick = null, isNew = false, foil = false } = opts;
         const rarity = getRarity(card.rarity);
         const type = CARD_TYPE[card.type.toUpperCase()];
         const count = ownedCount(card.id);
+        const foilCount = ownedFoilCount(card.id);
         const hasHolo = ['rare', 'epic', 'legendary', 'mythic'].includes(card.rarity);
         const setInfo = card.set ? SETS.find(s => s.id === card.set) : null;
         const imageInfo = typeof CARD_IMAGES !== 'undefined' ? CARD_IMAGES[card.id] : null;
@@ -1326,7 +1552,7 @@ const Game = (() => {
         const isSVGFallback = imageInfo && imageInfo.isSVG;
 
         const el = document.createElement('div');
-        el.className = `card rarity-${card.rarity}${locked ? ' locked' : ''}${isNew ? ' is-new' : ''}${hasImage ? ' has-image' : ''}${isSVGFallback ? ' has-svg-fallback' : ''}`;
+        el.className = `card rarity-${card.rarity}${locked ? ' locked' : ''}${isNew ? ' is-new' : ''}${hasImage ? ' has-image' : ''}${isSVGFallback ? ' has-svg-fallback' : ''}${foil ? ' is-foil' : ''}`;
 
         const artContent = hasImage
             ? isSVGFallback
@@ -1346,12 +1572,14 @@ const Game = (() => {
                 <div class="card-info">
                     <div class="card-name">${locked ? '???' : card.name}</div>
                     <div class="card-name-jp">${locked ? '' : card.nameJp}</div>
-                    <div class="card-rarity-label">${rarity.name}</div>
+                    <div class="card-rarity-label">${rarity.name}${foil ? ' ✨' : ''}</div>
                 </div>
                 ${hasHolo && !locked ? '<div class="card-foil"></div><div class="card-glare"></div>' : ''}
+                ${foil ? '<div class="card-foil-overlay"></div>' : ''}
                 ${['legendary', 'mythic'].includes(card.rarity) && !locked ? '<div class="card-glitter"></div>' : ''}
                 ${setInfo && !locked ? `<div class="card-set-badge" title="${setInfo.name}">${setInfo.icon}</div>` : ''}
-                ${showCount && count > 0 ? `<div class="card-count">×${count}</div>` : ''}
+                ${foil ? '<div class="card-foil-badge">✨</div>' : ''}
+                ${showCount && count > 0 ? `<div class="card-count">×${count}${foilCount > 0 ? ` <span style="color:var(--accent-gold)">+${foilCount}✨</span>` : ''}</div>` : ''}
             </div>
         `;
 
@@ -1447,6 +1675,7 @@ const Game = (() => {
         seasonalBanner.innerHTML = '';
 
         regenStamina();
+        renderWeeklyBanner();
 
         const today = new Date().toDateString();
         const canClaim = state.lastDaily !== today;
@@ -2084,6 +2313,140 @@ const Game = (() => {
         document.getElementById('currency-amount').textContent = state.currency.toLocaleString('fr-FR');
     }
 
+    function updateLevelDisplay() {
+        const prog = getXPProgress();
+        const badge = document.getElementById('level-badge');
+        const fill = document.getElementById('level-xp-fill');
+        const display = document.getElementById('level-display');
+        if (badge) badge.textContent = prog.level;
+        if (fill) fill.style.width = `${prog.percent}%`;
+        if (display) display.title = `Niveau ${prog.level} — ${prog.current}/${prog.needed} XP (${prog.totalXP} XP total)`;
+    }
+
+    // ---- Weekly Challenge Banner ----
+    function renderWeeklyBanner() {
+        const container = document.getElementById('weekly-banner');
+        if (!container) return;
+        const prog = getWeeklyChallengeProgress();
+        const theme = prog.theme;
+
+        container.innerHTML = `
+            <div class="weekly-banner-inner" style="border-color:${theme.color}44;">
+                <div class="weekly-icon" style="color:${theme.color}">${theme.icon}</div>
+                <div class="weekly-info">
+                    <div class="weekly-name" style="color:${theme.color}">${theme.name} <span style="font-size:12px;opacity:0.7">${theme.nameJp}</span></div>
+                    <div class="weekly-desc">${theme.desc}</div>
+                    <div class="weekly-challenge">
+                        <span>Défi : ${theme.challenge.desc}</span>
+                        <div class="weekly-progress-bar">
+                            <div class="weekly-progress-fill" style="width:${prog.percent}%;background:${theme.color}"></div>
+                        </div>
+                        <span class="weekly-count">${prog.progress}/${prog.target}</span>
+                        ${prog.complete && !prog.claimed
+                            ? `<button class="btn-primary btn-sm" id="btn-claim-weekly" style="margin-left:8px;">Réclamer +${theme.challenge.reward}◈</button>`
+                            : prog.claimed
+                                ? '<span style="color:var(--rarity-uncommon);font-size:12px;">✓ Réclamé</span>'
+                                : ''}
+                    </div>
+                </div>
+            </div>
+        `;
+
+        const btn = document.getElementById('btn-claim-weekly');
+        if (btn) btn.addEventListener('click', claimWeeklyChallenge);
+    }
+
+    // ---- Codex ----
+    function renderCodex() {
+        const container = document.getElementById('codex-container');
+        if (!container) return;
+
+        const progress = getCodexProgress();
+        const types = ['kami', 'yokai', 'tsukumogami', 'yurei'];
+
+        container.innerHTML = `
+            <div class="codex-header">
+                <h3>📖 Codex des Esprits</h3>
+                <p>Découvre le folklore japonais derrière chaque esprit. ${progress.read}/${progress.total} entrées lues (${progress.percent}%)</p>
+                <div class="codex-progress-bar"><div class="codex-progress-fill" style="width:${progress.percent}%"></div></div>
+            </div>
+            ${types.map(typeId => {
+                const typeInfo = CODEX_TYPE_LORE[typeId];
+                const typeCards = CARDS.filter(c => c.type === typeId);
+                const ownedInType = typeCards.filter(c => ownedCount(c.id) > 0).length;
+                const typeData = CARD_TYPE[typeId.toUpperCase()];
+
+                return `
+                    <div class="codex-section">
+                        <div class="codex-type-header" data-type="${typeId}">
+                            <span class="codex-type-kanji">${typeData.kanji}</span>
+                            <div>
+                                <h4>${typeInfo.title}</h4>
+                                <span class="codex-type-count">${ownedInType}/${typeCards.length} découverts</span>
+                            </div>
+                            <span class="codex-toggle">▼</span>
+                        </div>
+                        <div class="codex-type-content" id="codex-type-${typeId}" style="display:none;">
+                            <p class="codex-intro">${typeInfo.intro}</p>
+                            <p class="codex-culture">🏯 ${typeInfo.culture}</p>
+                            <div class="codex-cards-grid">
+                                ${typeCards.map(card => {
+                                    const owned = ownedCount(card.id) > 0;
+                                    const isRead = state.codexRead.includes(card.id);
+                                    const extendedLore = CODEX_EXTENDED_LORE[card.id];
+                                    return `
+                                        <div class="codex-card-entry ${owned ? 'owned' : 'locked'} ${isRead ? 'read' : ''}" data-card-id="${card.id}">
+                                            <div class="codex-card-emoji">${owned ? card.emoji : '❓'}</div>
+                                            <div class="codex-card-info">
+                                                <div class="codex-card-name">${owned ? card.name : '???'}</div>
+                                                <div class="codex-card-jp">${owned ? card.nameJp : ''}</div>
+                                                ${owned ? `<div class="codex-card-lore">${extendedLore || card.lore}</div>` : '<div class="codex-card-locked">Invoque cet esprit pour découvrir son histoire</div>'}
+                                            </div>
+                                            ${isRead ? '<span class="codex-read-badge">✓</span>' : ''}
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('')}
+        `;
+
+        // Toggle sections
+        container.querySelectorAll('.codex-type-header').forEach(header => {
+            header.addEventListener('click', () => {
+                AudioEngine.click();
+                const typeId = header.dataset.type;
+                const content = document.getElementById(`codex-type-${typeId}`);
+                const toggle = header.querySelector('.codex-toggle');
+                if (content.style.display === 'none') {
+                    content.style.display = 'block';
+                    toggle.textContent = '▲';
+                } else {
+                    content.style.display = 'none';
+                    toggle.textContent = '▼';
+                }
+            });
+        });
+
+        // Mark as read when clicking owned entries
+        container.querySelectorAll('.codex-card-entry.owned').forEach(entry => {
+            entry.addEventListener('click', () => {
+                const cardId = entry.dataset.cardId;
+                markCodexRead(cardId);
+                entry.classList.add('read');
+                if (!entry.querySelector('.codex-read-badge')) {
+                    const badge = document.createElement('span');
+                    badge.className = 'codex-read-badge';
+                    badge.textContent = '✓';
+                    entry.appendChild(badge);
+                }
+                AudioEngine.click();
+            });
+        });
+    }
+
     function addCurrency(amount) {
         state.currency += amount;
         state.stats.totalEarned += amount;
@@ -2097,6 +2460,7 @@ const Game = (() => {
         state.stats.minigameEarnings += earnings;
         trackQuest('minigamesPlayed', 1);
         trackQuest('minigameEarnings', earnings);
+        addXP(XP_SOURCES.minigamePlay);
         save();
         checkBadges();
     }
@@ -2457,6 +2821,17 @@ const Game = (() => {
                     </div>
                 </div>
 
+                <div class="stats-section">
+                    <h3>🎖️ Niveau & Foil</h3>
+                    <div class="stats-rows">
+                        <div class="stats-row"><span>Niveau collectionneur</span><strong>${state.level} / ${LEVEL_MAX}</strong></div>
+                        <div class="stats-row"><span>XP total</span><strong>${state.xp.toLocaleString('fr-FR')}</strong></div>
+                        <div class="stats-row"><span>Cartes foil uniques</span><strong>✨ ${uniqueFoilCards()} / ${CARDS.length}</strong></div>
+                        <div class="stats-row"><span>Total cartes foil</span><strong>✨ ${totalFoilCards()}</strong></div>
+                        <div class="stats-row"><span>Codex lu</span><strong>📖 ${state.codexRead.length} / ${CARDS.length}</strong></div>
+                    </div>
+                </div>
+
                 ${renderLoginCalendar()}
                 ${renderComparativeStats(completionPct, totalPulls)}
             </div>
@@ -2498,6 +2873,7 @@ const Game = (() => {
 
     function renderAll() {
         updateCurrencyDisplay();
+        updateLevelDisplay();
         renderStreak();
         renderShop();
         renderCollection();
@@ -2507,6 +2883,7 @@ const Game = (() => {
         renderQuests();
         renderStats();
         if (currentView === 'arcade') renderArcade();
+        if (collectionSubTab === 'codex') renderCodex();
         checkBadges();
         checkAchievements();
     }
@@ -2619,7 +2996,9 @@ const Game = (() => {
                 btn.classList.add('active');
                 document.getElementById('collection-subtab-cards').classList.toggle('hidden', collectionSubTab !== 'cards');
                 document.getElementById('collection-subtab-sets').classList.toggle('hidden', collectionSubTab !== 'sets');
+                document.getElementById('collection-subtab-codex').classList.toggle('hidden', collectionSubTab !== 'codex');
                 if (collectionSubTab === 'sets') renderSets();
+                if (collectionSubTab === 'codex') renderCodex();
             });
         });
 

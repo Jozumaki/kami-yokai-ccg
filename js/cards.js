@@ -630,3 +630,131 @@ const MILESTONES = [
     { id: 'legendary-set', name: 'Panthéon Suprême', desc: 'Collectionner tous les Légendaires', check: (s) => CARDS.filter(c => c.rarity === 'legendary').every(c => (s.collection[c.id] || 0) > 0), reward: 800, icon: '🏆' },
     { id: 'completionist', name: 'Kami Suprême', desc: 'Compléter toute la collection', check: (s) => CARDS.every(c => (s.collection[c.id] || 0) > 0), reward: 5000, icon: '🎊' },
 ];
+
+// ===== FOIL CARDS (A) =====
+// Rare holographic variants — purely cosmetic, same gameplay value
+const FOIL_CHANCE = 0.08; // 8% chance per card pulled
+const FOIL_DUST_BONUS = 2; // Foil duplicates give 2x dust when disenchanted
+
+// ===== COLLECTOR LEVELS (B) =====
+// XP curve: level N requires cumulative XP = 50 * N * (N-1)
+// Level 1→2: 100 XP, 2→3: 200 XP, 3→4: 300 XP... (linear per-level cost)
+const XP_SOURCES = {
+    packOpen: 10,       // per pack opened
+    dailyClaim: 5,      // daily reward claimed
+    minigamePlay: 2,    // per mini-game played
+    questComplete: 20,  // per quest claimed
+    fusion: 15,         // per fusion done
+    craft: 5,           // per card crafted
+    weeklyChallenge: 50, // weekly themed challenge completed
+};
+
+const LEVEL_MAX = 50;
+
+// Level rewards — every 5 levels gives a reward
+function getLevelReward(level) {
+    if (level % 10 === 0) return { type: 'currency', value: 500, label: '500◈ + Pack Suprême' };
+    if (level % 5 === 0) return { type: 'currency', value: 200, label: '200◈' };
+    return null;
+}
+
+function getXPForLevel(level) {
+    // XP needed to go FROM level TO level+1
+    return 50 * level;
+}
+
+function getTotalXPForLevel(level) {
+    // Cumulative XP needed to REACH level (1-indexed)
+    let total = 0;
+    for (let i = 1; i < level; i++) total += getXPForLevel(i);
+    return total;
+}
+
+// ===== WEEKLY THEMED CHALLENGES (C) =====
+// Rotates based on ISO week number
+const WEEKLY_THEMES = [
+    {
+        id: 'yokai-week', name: 'Semaine du Yōkai', nameJp: '妖週間', icon: '👹',
+        desc: 'Les yōkai sortent de l\'ombre. Taux de drop yōkai doublé !',
+        boostedType: 'yokai', boostFactor: 2.0,
+        challenge: { desc: 'Invoque 5 yōkai différents', type: 'uniqueType', target: 'yokai', count: 5, reward: 300, xp: 50 },
+        color: '#9b59b6',
+    },
+    {
+        id: 'kami-week', name: 'Semaine des Kami', nameJp: '神週間', icon: '⛩️',
+        desc: 'Les divinités descendent sur terre. Taux de drop kami doublé !',
+        boostedType: 'kami', boostFactor: 2.0,
+        challenge: { desc: 'Invoque 5 kami différents', type: 'uniqueType', target: 'kami', count: 5, reward: 300, xp: 50 },
+        color: '#e8a33d',
+    },
+    {
+        id: 'tsukumogami-week', name: 'Semaine des Tsukumogami', nameJp: '付喪神週間', icon: '🏮',
+        desc: 'Les objets centenaires s\'éveillent. Taux de drop tsukumogami doublé !',
+        boostedType: 'tsukumogami', boostFactor: 2.5,
+        challenge: { desc: 'Invoque 3 tsukumogami différents', type: 'uniqueType', target: 'tsukumogami', count: 3, reward: 250, xp: 50 },
+        color: '#4a9e5c',
+    },
+    {
+        id: 'yurei-week', name: 'Semaine des Yūrei', nameJp: '幽霊週間', icon: '👻',
+        desc: 'Le voile entre les mondes s\'amincit. Taux de drop yūrei doublé !',
+        boostedType: 'yurei', boostFactor: 2.5,
+        challenge: { desc: 'Invoque 3 yūrei différents', type: 'uniqueType', target: 'yurei', count: 3, reward: 250, xp: 50 },
+        color: '#4a7ebb',
+    },
+    {
+        id: 'legendary-week', name: 'Semaine des Légendes', nameJp: '伝説週間', icon: '👑',
+        desc: 'Les esprits les plus puissants se manifestent. Chance légendaire +50% !',
+        boostedRarity: 'legendary', boostFactor: 1.5,
+        challenge: { desc: 'Ouvre 10 packs cette semaine', type: 'packsOpened', count: 10, reward: 400, xp: 50 },
+        color: '#e85555',
+    },
+];
+
+function getWeeklyTheme(date = new Date()) {
+    // ISO week number determines the theme
+    const start = new Date(date.getFullYear(), 0, 1);
+    const days = Math.floor((date - start) / (24 * 60 * 60 * 1000));
+    const weekNum = Math.ceil((days + start.getDay() + 1) / 7);
+    return WEEKLY_THEMES[weekNum % WEEKLY_THEMES.length];
+}
+
+// ===== CODEX / BESTIARY (D) =====
+// Extended cultural lore for each card type and notable cards
+const CODEX_TYPE_LORE = {
+    kami: {
+        title: '神 Kami — Les Divinités',
+        intro: 'Les kami sont les esprits ou divinités du shintoïsme. Ils habitent les éléments naturels (vent, pluie, arbres, rivières) et les lieux sacrés. On les honore dans les sanctuaires (jinja) par des offrandes et des prières.',
+        culture: 'Le shintoïsme, religion autochtone du Japon, compte environ 8 millions de kami. Les plus vénérés sont Amaterasu (soleil), Susanoo (tempêtes) et Tsukuyomi (lune).',
+    },
+    yokai: {
+        title: '妖 Yōkai — Les Esprits Étranges',
+        intro: 'Les yōkai sont des entités surnaturelles du folklore japonais — ni tout à fait des dieux, ni tout à fait des démons. Ils vont du farceur inoffensif au terrifiant mangeur d\'hommes.',
+        culture: 'Le Gazu Hyakki Yagyō (画図百鬼夜行) de Toriyama Sekien (1776) est le bestiaire de référence, illustrant des centaines de yōkai. La parade nocturne des cent démons (Hyakki Yagyō) est un thème majeur de l\'art japonais.',
+    },
+    tsukumogami: {
+        title: '付 Tsukumogami — Les Objets Éveillés',
+        intro: 'Un objet qui atteint 100 ans d\'existence peut prendre vie et devenir un tsukumogami. Cette croyance animiste reflète le respect japonais pour les objets du quotidien.',
+        culture: 'La cérémonie du Hari-Kuyō (aiguilles usagées) et le Nikko (poupées) honore les objets longs services. Les tsukumogami peuvent être bienveillants ou rancuniers selon comment on les a traités.',
+    },
+    yurei: {
+        title: '幽 Yūrei — Les Fantômes',
+        intro: 'Les yūrei sont les esprits des morts qui n\'ont pas trouvé le repos. Contrairement aux yōkai, ils étaient autrefois des humains. Leur appearance est codifiée : vêtements blancs, cheveux noirs, pas de pieds.',
+        culture: 'L\'Obon (お盆) en août est la fête où les yūrei retournent visiter leur famille. Les lanternes flottantes (tōrō nagashi) guident leur chemin. Les histoires de fantômes (kaidan) sont un genre littéraire majeur.',
+    },
+};
+
+// Extended lore entries for notable cards (deep cultural context)
+const CODEX_EXTENDED_LORE = {
+    'amaterasu': 'Amaterasu Ōmikami est la divinité suprême du shintoïsme, déesse du soleil et ancêtre de la lignée impériale. Selon le Kojiki, elle se cacha dans une grotte après une dispute avec son frère Susanoo, plongeant le monde dans l\'obscurité. Les autres kami durent user de ruse pour la faire sortir — origine de la danse kagura.',
+    'susanoo': 'Susanoo-no-Mikoto, dieu des tempêtes et des mers, est le frère impulsif d\'Amaterasu. Exilé du ciel pour ses colères, il descendit à Izumo où il tua le serpent à huit têtes Yamata no Orochi. Dans l\'épée trouvée dans la queue du serpent (Kusanagi), réside l\'un des trois trésors sacrés du Japon.',
+    'tsukuyomi': 'Tsukuyomi-no-Mikoto, dieu de la lune, est le troisième enfant sacré d\'Izanagi. Moins présent dans les mythes que ses siblings, il est associé au calendrier et au passage du temps. Sa rencontre avec la déesse de la nourriture Uke Mochi, qu\'il tua dans un accès de dégoût, explique la séparation éternelle du soleil et de la lune.',
+    'kitsune': 'Les kitsune sont les messagers d\'Inari, divinité du riz et de la prospérité. Leur nombre de queues (jusqu\'à neuf) indique leur âge et leur puissance. La cérémonie de Kitsune-no-Yomeiri (mariage du renard) désigne un phenomenon météorologique où le soleil brille pendant la pluie.',
+    'tengu': 'Les tengu sont des guerriers-esprits des montagnes, à la fois redoutés et vénérés. Leur nez long symbolise l\'orgueil — les tengu punissent les moines arrogants. Le plus célèbre, Sōjōbō du mont Kurama, aurait enseigné l\'art de l\'épée au jeune Minamoto no Yoshitsune.',
+    'oni': 'Les oni sont les démons de la mythologie japonaise, généralement représentés avec des cornes, des crocs et une peau rouge ou bleue. Le Setsubun (3 février) leur est consacré : on lance des haricots pour les chasser. Le plus puissant, Shuten-dōji, fut vaincu par Minamoto no Yorimitsu et ses quatre gardiens célestes.',
+    'kappa': 'Le kappa habite les rivières et les étangs. Son plat (sara) rempli d\'eau est la source de sa force — s\'il se vide, le kappa devient inoffensif. Polytechnicien dans les légendes, il connaît la médecine osseuse et enseigne le sumo. En échange de concombres, il peut devenir un allié fidèle.',
+    'tanuki': 'Le tanuki (chien viverrin) est le maître du déguisement. Sa feuille magicque lui permet de se transformer en presque n\'importe quoi. Le tanuki de la province de Kinki (Shigaraki) est célèbre pour ses huit vertus : chapeau (protection), yeux (vigilance), visage (joie), ventre (calme), queue (force), testicules (chance financière — oui, vraiment), lettre de bonne fortune, et sake.',
+    'zashiki-warashi': 'Le zashiki-warashi est un esprit-enfant qui habite les vieilles maisons. Sa présence apporte la prospérité — les familles le nourissent et lui laissent des jouets. Si la famille le maltraite ou s\'en moque, il part et la ruine s\'ensuit. On le décrit avec des cheveux en bol et un visage rouji.',
+    'kamaitachi': 'Le kamaitachi est un yōkai-belette qui voyage en trio lors des rafales de vent. Le premier renverse la victime, le second la lacère avec ses griffes en faucille, le troisième applique une pommade pour calmer la douleur. Ses coups restent inexpliqués — on attribuait jadis aux kamaitachi les coupures mysterieuses.',
+    'gashadokuro': 'Le gashadokuro est un squelette géant formé des os de ceux morts de faim ou en bataille. Il se déplace silencieusement dans l\'obscurité et croque sa victime d\'une seule bouchée. Son nom vient du bruit que font ses os entrechoqués. On dit qu\'il apparaît dans les endroits où le sang a coulé en abondance.',
+    'noppera-bo': 'Le noppera-bō (littéralement "pas de visage") apparaît comme un humain normal jusqu\'à ce qu\'on le regarde de près — son visage est alors totalement lisse, sans yeux ni bouche. Inoffensif mais perturbant, il aime jouer des tours aux voyageurs nocturnes. Il ne faut pas confondre avec le mujina, qui est un blaireau transformé.',
+};
