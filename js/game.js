@@ -880,6 +880,7 @@ const Game = (() => {
                 toast(`+${pack.bonusCurrency} ◈ bonus`, 'gold');
                 bumpCurrency();
             }
+            showPostFirstPackGuidance();
         };
     }
 
@@ -1009,6 +1010,7 @@ const Game = (() => {
                 toast(`+${pack.bonusCurrency} ◈ bonus`, 'gold');
                 bumpCurrency();
             }
+            showPostFirstPackGuidance();
         };
     }
 
@@ -1419,6 +1421,11 @@ const Game = (() => {
                     ⚡ Ouverture rapide (pas d'animation)
                 </label>
             </div>
+            <div style="display:flex;align-items:center;gap:16px;margin:24px 0 16px;">
+                <div style="flex:1;height:1px;background:var(--border-subtle);"></div>
+                <span style="color:var(--text-dim);font-size:12px;letter-spacing:2px;">DÉFIS & QUÊTES</span>
+                <div style="flex:1;height:1px;background:var(--border-subtle);"></div>
+            </div>
             <div id="quests-container"></div>
         `;
         grid.appendChild(extrasDiv);
@@ -1468,7 +1475,13 @@ const Game = (() => {
             nextInfo = `<div class="free-pack-next">+1 dans <span id="free-pack-countdown-next">${formatCountdown(timeUntilNext)}</span></div>`;
         }
 
+        // "START HERE" badge for new players
+        const newPlayerBadge = isNewPlayer() && hasPack
+            ? '<div class="begin-here-badge">👆 COMMENCE ICI</div>'
+            : '';
+
         card.innerHTML = `
+            ${newPlayerBadge}
             <div style="display:flex;align-items:center;justify-content:center;gap:24px;flex-wrap:wrap;">
                 <div class="free-pack-visual">
                     <div class="pack-visual-small standard">
@@ -2387,6 +2400,173 @@ const Game = (() => {
         });
     }
 
+    // ---- Onboarding / Welcome ----
+    function isNewPlayer() {
+        return state.totalPacksOpened === 0 && Object.keys(state.collection).length === 0;
+    }
+
+    function showWelcomeIfNew() {
+        if (!isNewPlayer()) return;
+        if (localStorage.getItem('kami_yokai_welcomed')) return;
+
+        const modal = document.createElement('div');
+        modal.id = 'welcome-modal';
+        modal.innerHTML = `
+            <div class="modal-backdrop"></div>
+            <div class="modal-content welcome-content">
+                <div class="welcome-header">
+                    <div class="welcome-kanji">神</div>
+                    <h2>Bienvenu, Collectionneur</h2>
+                    <div class="welcome-kanji">妖</div>
+                </div>
+                <p class="welcome-subtitle">Les esprits du folklore japonais t'attendent.</p>
+                <div class="welcome-steps">
+                    <div class="welcome-step">
+                        <div class="welcome-step-icon">🎴</div>
+                        <div class="welcome-step-text">
+                            <strong>Ouvre des reliquaires</strong>
+                            <span>Tu as <b>2 packs gratuits</b> et <b>300◈</b> pour commencer. Chaque pack contient 5 esprits aléatoires.</span>
+                        </div>
+                    </div>
+                    <div class="welcome-step">
+                        <div class="welcome-step-icon">📖</div>
+                        <div class="welcome-step-text">
+                            <strong>Collectionne les 64 esprits</strong>
+                            <span>Kami, yokai, tsukumogami et yūrei n'attendent que toi. Complète des sets pour débloquer des bonus.</span>
+                        </div>
+                    </div>
+                    <div class="welcome-step">
+                        <div class="welcome-step-icon">◈</div>
+                        <div class="welcome-step-text">
+                            <strong>Gagne des orbes spirituelles</strong>
+                            <span>Quotidiennement, en jouant aux mini-jeux, ou en complétant des quêtes. 100% gratuit, jamais d'achat.</span>
+                        </div>
+                    </div>
+                </div>
+                <button class="btn-primary welcome-start" id="welcome-start">Commencer l'invocation →</button>
+            </div>
+        `;
+        document.body.appendChild(modal);
+
+        modal.querySelector('#welcome-start').addEventListener('click', () => {
+            AudioEngine.milestone();
+            localStorage.setItem('kami_yokai_welcomed', '1');
+            modal.remove();
+            // Pulse the free pack button to guide the player
+            const freeBtn = document.getElementById('btn-free-pack');
+            if (freeBtn) {
+                freeBtn.classList.add('pulse-guide');
+                setTimeout(() => freeBtn.classList.remove('pulse-guide'), 5000);
+            }
+        });
+
+        modal.querySelector('.modal-backdrop').addEventListener('click', () => {
+            localStorage.setItem('kami_yokai_welcomed', '1');
+            modal.remove();
+        });
+    }
+
+    // ---- Post-first-pack guidance ----
+    function showPostFirstPackGuidance() {
+        if (state.totalPacksOpened !== 1) return;
+        if (localStorage.getItem('kami_yokai_post_first_pack')) return;
+        localStorage.setItem('kami_yokai_post_first_pack', '1');
+
+        setTimeout(() => {
+            toast('📖 Découvre ta collection dans l\'onglet Collection !', 'gold');
+            setTimeout(() => {
+                toast('🎁 N\'oublie pas l\'Offrande Quotidienne (+50◈)', 'gold');
+            }, 3500);
+        }, 800);
+    }
+
+    // ---- Contextual Help ----
+    const HELP_CONTENT = {
+        shop: {
+            title: '📦 Boutique',
+            html: `
+                <p><strong>Le Sanctuaire des Esprits</strong> — ici tu ouvres des reliquaires pour invoquer des esprits.</p>
+                <ul>
+                    <li><strong>Pack Gratuit</strong> : 1 pack offert toutes les 12h (max 2 cumulés). Commence par là !</li>
+                    <li><strong>Offrande Quotidienne</strong> : +50◈ chaque jour, avec bonus de série.</li>
+                    <li><strong>Reliquaires payants</strong> : achète avec tes ◈. Plus cher = meilleures garanties.</li>
+                    <li><strong>Quêtes</strong> : en bas de page, des défis pour gagner des ◈ bonus.</li>
+                </ul>
+            `,
+        },
+        collection: {
+            title: '📖 Collection',
+            html: `
+                <p><strong>Le Grimoire des Esprits</strong> — toutes les cartes que tu as invoquées.</p>
+                <ul>
+                    <li><strong>Cartes</strong> : ta collection. Clique sur une carte pour voir ses détails.</li>
+                    <li><strong>Sets</strong> : groupe de cartes à compléter pour débloquer des bonus permanents.</li>
+                    <li><strong>Filtres</strong> : cherche par nom, rareté ou type. Trie par doublons pour gérer tes excuses.</li>
+                </ul>
+            `,
+        },
+        atelier: {
+            title: '⚗️ Atelier',
+            html: `
+                <p><strong>L'Atelier Spirituel</strong> — transmute et forge tes esprits.</p>
+                <ul>
+                    <li><strong>Fusion</strong> : combine 5 cartes identiques pour en obtenir une de rareté supérieure.</li>
+                    <li><strong>Forge</strong> : désenchante tes doublons en poussière, puis forge les cartes qui te manquent.</li>
+                </ul>
+                <p style="color:var(--text-dim);font-size:12px;">Astuce : désenchante les doublons de cartes communes, garde les rares et plus.</p>
+            `,
+        },
+        arcade: {
+            title: '🎮 Arcade',
+            html: `
+                <p><strong>L'Arcade des Matsuri</strong> — gagne des ◈ en jouant aux jeux traditionnels japonais.</p>
+                <ul>
+                    <li><strong>Menko</strong> : retourne les cartes de l'adversaire. Rapide et simple.</li>
+                    <li><strong>Kingyo Sukui</strong> : attrape les poissons rouges à l'épuisette. Teste ton adresse.</li>
+                    <li><strong>Daruma Otoshi</strong> : extrait les pièces du daruma sans le faire tomber. Timing précis.</li>
+                </ul>
+                <p style="color:var(--text-dim);font-size:12px;">Limite : 80◈ par jeu et par jour (240◈ max/jour).</p>
+            `,
+        },
+        stats: {
+            title: '👤 Profil',
+            html: `
+                <p><strong>Ton Profil de Collectionneur</strong> — statistiques et succès.</p>
+                <ul>
+                    <li><strong>Statistiques</strong> : packs ouverts, taux de drop réel, temps de jeu.</li>
+                    <li><strong>Succès</strong> : 15 défis à débloquer en jouant.</li>
+                    <li><strong>Sauvegarde</strong> : exporte/importe ta collection avec un code.</li>
+                </ul>
+            `,
+        },
+    };
+
+    function showHelp(view) {
+        const content = HELP_CONTENT[view] || HELP_CONTENT.shop;
+        let modal = document.getElementById('help-modal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'help-modal';
+            modal.className = 'hidden';
+            modal.innerHTML = `
+                <div class="modal-backdrop"></div>
+                <div class="modal-content" style="flex-direction:column;max-width:480px;">
+                    <button class="modal-close" id="help-close">✕</button>
+                    <div id="help-body"></div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+            modal.querySelector('.modal-backdrop').addEventListener('click', () => modal.classList.add('hidden'));
+            modal.querySelector('#help-close').addEventListener('click', () => modal.classList.add('hidden'));
+        }
+        const body = modal.querySelector('#help-body');
+        body.innerHTML = `
+            <h3 style="font-family:var(--font-jp);color:var(--accent-gold);margin-bottom:16px;text-align:center;">${content.title}</h3>
+            <div style="color:var(--text-secondary);font-size:14px;line-height:1.8;">${content.html}</div>
+        `;
+        modal.classList.remove('hidden');
+    }
+
     // ---- Init ----
     function init() {
         load();
@@ -2399,8 +2579,13 @@ const Game = (() => {
         checkSetCompletion();
         startStaminaTimer();
         startPlayTimeTracking();
+        showWelcomeIfNew();
 
         document.getElementById('btn-reset').addEventListener('click', reset);
+        document.getElementById('btn-help').addEventListener('click', () => {
+            AudioEngine.click();
+            showHelp(currentView);
+        });
         document.getElementById('btn-odds').addEventListener('click', () => {
             AudioEngine.click();
             showOddsModal();
