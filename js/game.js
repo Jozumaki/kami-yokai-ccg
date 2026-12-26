@@ -1217,7 +1217,7 @@ const Game = (() => {
         el.className = `card rarity-${card.rarity}${locked ? ' locked' : ''}${isNew ? ' is-new' : ''}${hasImage ? ' has-image' : ''}`;
 
         const artContent = hasImage
-            ? `<img src="${imageInfo.url}" alt="${card.name}" class="card-art-img" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+            ? `<img src="${imageInfo.url}" alt="${card.name}" class="card-art-img" style="object-position: ${imageInfo.position || 'center top'};" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
                <span class="card-art-emoji-fallback" style="display:none;">${card.emoji}</span>`
             : card.emoji;
 
