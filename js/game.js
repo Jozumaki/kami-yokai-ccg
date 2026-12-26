@@ -2911,6 +2911,46 @@ const Game = (() => {
         }
     }
 
+    // ---- Cloud Save / Backup Section ----
+    function renderCloudSaveSection() {
+        if (typeof CloudSave === 'undefined') return '';
+
+        const status = CloudSave.getStatus();
+        const backup = CloudSave.restoreFromBackup();
+        const hasBackup = !backup.error;
+
+        return `
+            <div class="stats-section" style="grid-column:1/-1;">
+                <h3>☁️ Sauvegarde & Cloud</h3>
+                <div class="stats-rows">
+                    <div class="stats-row"><span>Mode de sauvegarde</span><strong>${status.mode === 'cloud' ? '☁️ Cloud (Supabase)' : '💾 Local (navigateur)'}</strong></div>
+                    ${status.mode === 'cloud' ? `
+                        <div class="stats-row"><span>Statut</span><strong>${status.signedIn ? '✅ Connecté' : '❌ Non connecté'}</strong></div>
+                        ${status.lastSync ? `<div class="stats-row"><span>Dernière synchro</span><strong>${new Date(status.lastSync).toLocaleString('fr-FR')}</strong></div>` : ''}
+                    ` : ''}
+                    <div class="stats-row"><span>Backup automatique</span><strong>${hasBackup ? `✅ Disponible (${backup.ageText})` : '❌ Aucun'}</strong></div>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px;">
+                    ${hasBackup ? `
+                        <button class="btn-secondary btn-sm" id="btn-restore-backup">♻️ Restaurer le backup</button>
+                    ` : ''}
+                    ${status.mode === 'cloud' && !status.signedIn ? `
+                        <button class="btn-primary btn-sm" id="btn-cloud-signin">☁️ Activer le cloud</button>
+                    ` : ''}
+                    ${status.mode === 'cloud' && status.signedIn ? `
+                        <button class="btn-secondary btn-sm" id="btn-cloud-sync">🔄 Synchroniser</button>
+                        <button class="btn-secondary btn-sm" id="btn-cloud-signout">Déconnexion</button>
+                    ` : ''}
+                </div>
+                <p style="color:var(--text-dim);font-size:11px;text-align:center;margin-top:8px;">
+                    ${status.mode === 'local'
+                        ? 'Backup local toutes les 30 min. Pour la synchro multi-appareils, configure Supabase (gratuit).'
+                        : 'Tes sauvegarde est synchronisée sur le cloud.'}
+                </p>
+            </div>
+        `;
+    }
+
     // ---- UI: Stats / Profile ----
     function renderStats() {
         const container = document.getElementById('stats-container');
@@ -3029,6 +3069,8 @@ const Game = (() => {
                 </div>
             </div>
 
+            ${renderCloudSaveSection()}
+
             ${typeof IMAGE_CREDITS !== 'undefined' ? `
             <div class="stats-section" style="grid-column:1/-1;">
                 <h3>🖼️ ${IMAGE_CREDITS.title}</h3>
@@ -3047,6 +3089,48 @@ const Game = (() => {
             </div>
             ` : ''}
         `;
+
+        // Wire cloud save buttons
+        const btnRestore = document.getElementById('btn-restore-backup');
+        if (btnRestore) btnRestore.addEventListener('click', () => {
+            const backup = CloudSave.restoreFromBackup();
+            if (backup.error) { toast('Pas de backup disponible', 'red'); return; }
+            showConfirmModal(
+                `Restaurer le backup du <strong>${backup.ageText}</strong> ?<br>Ta collection actuelle sera remplacée.`,
+                () => {
+                    localStorage.setItem(SAVE_KEY, backup.data);
+                    load();
+                    renderAll();
+                    toast('✅ Backup restauré !', 'gold');
+                    AudioEngine.milestone();
+                },
+                'Restaurer',
+                true
+            );
+        });
+
+        const btnSignin = document.getElementById('btn-cloud-signin');
+        if (btnSignin) btnSignin.addEventListener('click', async () => {
+            const result = await CloudSave.signInAnonymously();
+            if (result.error) { toast('Erreur: ' + result.error, 'red'); return; }
+            toast('☁️ Cloud activé !', 'gold');
+            renderStats();
+        });
+
+        const btnSync = document.getElementById('btn-cloud-sync');
+        if (btnSync) btnSync.addEventListener('click', async () => {
+            const result = await CloudSave.uploadSave(state);
+            if (result.error) { toast('Erreur: ' + result.error, 'red'); return; }
+            toast('☁️ Synchronisé !', 'gold');
+            renderStats();
+        });
+
+        const btnSignout = document.getElementById('btn-cloud-signout');
+        if (btnSignout) btnSignout.addEventListener('click', async () => {
+            await CloudSave.signOut();
+            toast('Déconnecté du cloud', '');
+            renderStats();
+        });
     }
 
     function renderAll() {
@@ -3401,6 +3485,9 @@ const Game = (() => {
         try {
             load();
             regenStamina();
+            if (typeof CloudSave !== 'undefined') {
+                CloudSave.init();
+            }
             MiniGames.init();
             initSekki();
             initParticles();
@@ -3438,7 +3525,7 @@ const Game = (() => {
         document.addEventListener('click', () => AudioEngine.click(), { once: true });
     }
 
-    return { init, addCurrency, trackMinigame };
+    return { init, addCurrency, trackMinigame, getState: () => state };
 })();
 
 window.Game = Game;

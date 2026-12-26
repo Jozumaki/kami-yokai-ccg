@@ -1,9 +1,34 @@
 <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kami & Yokai — CCG</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Kami & Yokai — CCG | Jeu de collection folklore japonais</title>
+    <meta name="description" content="Collectionne les 64 esprits du folklore japonais — kami, yōkai, tsukumogami et yūrei. 100% gratuit, sans achat, illustrations domaine public.">
+    <meta name="keywords" content="jeu de cartes, collection, folklore japonais, yokai, kami, CCG, free to play, japan">
+    <meta name="author" content="Kami & Yokai">
+    <meta name="theme-color" content="#0a0a0f">
+    
+    <!-- OpenGraph / Social sharing -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Kami & Yokai — CCG">
+    <meta property="og:description" content="Collectionne les esprits du folklore japonais. 100% gratuit, illustrations domaine public.">
+    <meta property="og:locale" content="fr_FR">
+    <meta property="og:site_name" content="Kami & Yokai — CCG">
+    
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="Kami & Yokai — CCG">
+    <meta name="twitter:description" content="Jeu de collection folklore japonais. 100% gratuit.">
+    
+    <!-- PWA -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Kami & Yokai">
+    
     <link rel="stylesheet" href="css/style.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -199,7 +224,18 @@
     <script src="js/images.js"></script>
     <script src="js/sekki.js"></script>
     <script src="js/audio.js"></script>
+    <script src="js/cloud-save.js"></script>
     <script src="js/mini-games.js"></script>
     <script src="js/game.js"></script>
+    <script>
+        // PWA: Register service worker for offline support
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js')
+                    .then(() => console.log('PWA: Service worker registered'))
+                    .catch((e) => console.warn('PWA: SW registration failed', e));
+            });
+        }
+    </script>
 </body>
 </html>
