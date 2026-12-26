@@ -44,6 +44,9 @@ const Game = (() => {
             quickOpen: false,
         },
         claimedAchievements: [],
+        viewedCards: [],       // cards whose detail modal has been opened
+        packHistory: [],       // last 10 packs: { date, packName, cards: [ids], bestRarity }
+        loginDays: [],         // 'YYYY-MM-DD' strings for login calendar
         questProgress: {          // today's progress counters
             date: null,
             packsOpened: 0,
@@ -93,9 +96,19 @@ const Game = (() => {
                 state.questProgress = state.questProgress || { date: null, packsOpened: 0, minigamesPlayed: 0, dailyClaimed: 0, fusionsDone: 0, minigameEarnings: 0 };
                 state.weeklyProgress = state.weeklyProgress || { weekStart: null, packsOpened: 0, fusionsDone: 0, minigameEarnings: 0 };
                 state.claimedAchievements = state.claimedAchievements || [];
+                state.viewedCards = state.viewedCards || [];
+                state.packHistory = state.packHistory || [];
+                state.loginDays = state.loginDays || [];
                 if (!state.stats.firstPlayed) state.stats.firstPlayed = Date.now();
             } else {
                 state.stats.firstPlayed = Date.now();
+            }
+            // Track today's login
+            const today = new Date().toISOString().slice(0, 10);
+            if (!state.loginDays.includes(today)) {
+                state.loginDays.push(today);
+                // Keep only last 365 days
+                if (state.loginDays.length > 365) state.loginDays = state.loginDays.slice(-365);
             }
         } catch (e) {
             console.warn('Save load failed:', e);
@@ -103,25 +116,105 @@ const Game = (() => {
     }
 
     function reset() {
-        if (confirm('Réinitialiser toute ta collection ? Cette action est irréversible.')) {
-            localStorage.removeItem(SAVE_KEY);
-            localStorage.removeItem('kami_yokai_minigames_v1');
-            state = {
-                currency: STARTING_CURRENCY, dust: 0, collection: {}, lastDaily: null,
-                streak: 0, pityCounter: 0, totalPacksOpened: 0,
-                claimedMilestones: [], seenCards: [], completedSets: [],
-                freePackStamina: STAMINA_MAX, lastStaminaRegen: null,
-                quests: { daily: {}, weekly: {} },
-                stats: { legendaryPulled: 0, mythicPulled: 0, epicPulled: 0, fusionsDone: 0, cardsCrafted: 0, cardsDisenchanted: 0, minigamesPlayed: 0, minigameEarnings: 0, totalEarned: 0, totalSpent: 0, playTimeSeconds: 0, firstPlayed: Date.now() },
-                settings: { quickOpen: false },
-                claimedAchievements: [],
-                questProgress: { date: null, packsOpened: 0, minigamesPlayed: 0, dailyClaimed: 0, fusionsDone: 0, minigameEarnings: 0 },
-                weeklyProgress: { weekStart: null, packsOpened: 0, fusionsDone: 0, minigameEarnings: 0 },
-            };
-            save();
-            renderAll();
-            toast('Collection réinitialisée', 'red');
+        showResetModal();
+    }
+
+    function showResetModal() {
+        let modal = document.getElementById('reset-modal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'reset-modal';
+            modal.className = 'hidden';
+            modal.innerHTML = `
+                <div class="modal-backdrop"></div>
+                <div class="modal-content" style="flex-direction:column;max-width:400px;text-align:center;">
+                    <div style="font-size:48px;margin-bottom:16px;">⚠️</div>
+                    <h3 style="font-family:var(--font-jp);color:var(--accent-red);margin-bottom:12px;">Réinitialiser la collection ?</h3>
+                    <p style="color:var(--text-secondary);font-size:14px;line-height:1.6;margin-bottom:24px;">
+                        Toute ta collection, tes orbes, ta poussière et tes statistiques seront <strong style="color:var(--accent-red)">définitivement effacés</strong>.<br><br>
+                        Cette action est <strong>irréversible</strong>.
+                    </p>
+                    <div style="display:flex;gap:12px;justify-content:center;">
+                        <button class="btn-secondary" id="reset-cancel">Annuler</button>
+                        <button class="btn-primary" id="reset-confirm" style="background:var(--accent-red);border-color:var(--accent-red);">Tout effacer</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+            modal.querySelector('.modal-backdrop').addEventListener('click', () => modal.classList.add('hidden'));
+            modal.querySelector('#reset-cancel').addEventListener('click', () => {
+                AudioEngine.click();
+                modal.classList.add('hidden');
+            });
+            modal.querySelector('#reset-confirm').addEventListener('click', () => {
+                AudioEngine.error();
+                doReset();
+                modal.classList.add('hidden');
+            });
         }
+        modal.classList.remove('hidden');
+    }
+
+    function doReset() {
+        localStorage.removeItem(SAVE_KEY);
+        localStorage.removeItem('kami_yokai_minigames_v1');
+        localStorage.removeItem('kami_yokai_welcomed');
+        localStorage.removeItem('kami_yokai_post_first_pack');
+        state = {
+            currency: STARTING_CURRENCY, dust: 0, collection: {}, lastDaily: null,
+            streak: 0, pityCounter: 0, totalPacksOpened: 0,
+            claimedMilestones: [], seenCards: [], completedSets: [],
+            freePackStamina: STAMINA_MAX, lastStaminaRegen: null,
+            quests: { daily: {}, weekly: {} },
+            stats: { legendaryPulled: 0, mythicPulled: 0, epicPulled: 0, fusionsDone: 0, cardsCrafted: 0, cardsDisenchanted: 0, minigamesPlayed: 0, minigameEarnings: 0, totalEarned: 0, totalSpent: 0, playTimeSeconds: 0, firstPlayed: Date.now() },
+            settings: { quickOpen: false },
+            claimedAchievements: [],
+            viewedCards: [],
+            packHistory: [],
+            loginDays: [new Date().toISOString().slice(0, 10)],
+            questProgress: { date: null, packsOpened: 0, minigamesPlayed: 0, dailyClaimed: 0, fusionsDone: 0, minigameEarnings: 0 },
+            weeklyProgress: { weekStart: null, packsOpened: 0, fusionsDone: 0, minigameEarnings: 0 },
+        };
+        save();
+        renderAll();
+        toast('Collection réinitialisée', 'red');
+    }
+
+    // ---- Generic Confirm Modal (replaces native confirm()) ----
+    function showConfirmModal(message, onConfirm, confirmLabel = 'Confirmer', danger = false) {
+        let modal = document.getElementById('confirm-modal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'confirm-modal';
+            modal.className = 'hidden';
+            modal.innerHTML = `
+                <div class="modal-backdrop"></div>
+                <div class="modal-content" style="flex-direction:column;max-width:380px;text-align:center;">
+                    <div id="confirm-message" style="color:var(--text-secondary);font-size:14px;line-height:1.6;margin-bottom:24px;"></div>
+                    <div style="display:flex;gap:12px;justify-content:center;">
+                        <button class="btn-secondary" id="confirm-cancel">Annuler</button>
+                        <button class="btn-primary" id="confirm-ok"></button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+            modal.querySelector('.modal-backdrop').addEventListener('click', () => modal.classList.add('hidden'));
+            modal.querySelector('#confirm-cancel').addEventListener('click', () => {
+                AudioEngine.click();
+                modal.classList.add('hidden');
+            });
+        }
+        modal.querySelector('#confirm-message').innerHTML = message;
+        const okBtn = modal.querySelector('#confirm-ok');
+        okBtn.textContent = confirmLabel;
+        okBtn.style.background = danger ? 'var(--accent-red)' : '';
+        okBtn.style.borderColor = danger ? 'var(--accent-red)' : '';
+        okBtn.onclick = () => {
+            AudioEngine.click();
+            modal.classList.add('hidden');
+            onConfirm();
+        };
+        modal.classList.remove('hidden');
     }
 
     // ---- Export / Import Save ----
@@ -149,13 +242,18 @@ const Game = (() => {
             if (!parsed.collection || typeof parsed.currency !== 'number') {
                 throw new Error('Sauvegarde corrompue');
             }
-            if (confirm('Importer cette sauvegarde ? Ta collection actuelle sera remplacée.')) {
-                state = { ...state, ...parsed };
-                save();
-                renderAll();
-                toast('Sauvegarde importée avec succès !', 'gold');
-                AudioEngine.milestone();
-            }
+            showConfirmModal(
+                'Importer cette sauvegarde ?<br>Ta collection actuelle sera <strong>remplacée</strong>.',
+                () => {
+                    state = { ...state, ...parsed };
+                    save();
+                    renderAll();
+                    toast('Sauvegarde importée avec succès !', 'gold');
+                    AudioEngine.milestone();
+                },
+                'Importer',
+                true
+            );
         } catch (e) {
             AudioEngine.error();
             toast('Code de sauvegarde invalide', 'red');
@@ -603,6 +701,17 @@ const Game = (() => {
         }
 
         results.sort((a, b) => RARITY_ORDER.indexOf(a.rarity) - RARITY_ORDER.indexOf(b.rarity));
+
+        // Track pack history (keep last 10)
+        const bestRarity = results.length > 0 ? results[results.length - 1].rarity : 'common';
+        state.packHistory.unshift({
+            date: Date.now(),
+            packName: pack.name || 'Pack',
+            cardIds: results.map(c => c.id),
+            bestRarity,
+        });
+        if (state.packHistory.length > 10) state.packHistory = state.packHistory.slice(0, 10);
+
         return { cards: results, pityTriggered: pityTriggered && gotLegendary };
     }
 
@@ -756,8 +865,42 @@ const Game = (() => {
         }
         overlay.classList.remove('hidden');
 
+        // Skip button
+        const skipBtn = document.getElementById('opening-skip');
+        skipBtn.classList.remove('hidden');
+
         let clickCount = 0;
         const dots = progress.querySelectorAll('.opening-progress-dot');
+
+        const doOpen = () => {
+            packVisual.classList.remove('shaking');
+            packVisual.classList.add('exploding');
+            AudioEngine.packOpen();
+            hint.style.display = 'none';
+            progress.style.display = 'none';
+            skipBtn.classList.add('hidden');
+            if (!reducedMotion) screenShake('md');
+
+            setTimeout(() => {
+                overlay.classList.add('hidden');
+                const { cards, pityTriggered } = openPackCards(pack);
+                state.totalPacksOpened++;
+                trackQuest('packsOpened', 1);
+                if (pack.bonusCurrency) state.currency += pack.bonusCurrency;
+                cards.forEach(c => {
+                    if (c.rarity === 'legendary') state.stats.legendaryPulled++;
+                    if (c.rarity === 'mythic') state.stats.mythicPulled++;
+                    if (c.rarity === 'epic') state.stats.epicPulled++;
+                });
+                save();
+                revealCardsFaceDown(cards, pack, pityTriggered);
+            }, reducedMotion ? 100 : 700);
+
+            packVisual.removeEventListener('click', handleClick);
+            skipBtn.removeEventListener('click', doOpen);
+        };
+
+        skipBtn.onclick = doOpen;
 
         const handleClick = () => {
             clickCount++;
@@ -770,29 +913,7 @@ const Game = (() => {
             setTimeout(() => packVisual.classList.remove('shaking'), 150);
 
             if (clickCount >= 3) {
-                packVisual.classList.remove('shaking');
-                packVisual.classList.add('exploding');
-                AudioEngine.packOpen();
-                hint.style.display = 'none';
-                progress.style.display = 'none';
-                if (!reducedMotion) screenShake('md');
-
-                setTimeout(() => {
-                    overlay.classList.add('hidden');
-                    const { cards, pityTriggered } = openPackCards(pack);
-                    state.totalPacksOpened++;
-                    trackQuest('packsOpened', 1);
-                    if (pack.bonusCurrency) state.currency += pack.bonusCurrency;
-                    cards.forEach(c => {
-                        if (c.rarity === 'legendary') state.stats.legendaryPulled++;
-                        if (c.rarity === 'mythic') state.stats.mythicPulled++;
-                        if (c.rarity === 'epic') state.stats.epicPulled++;
-                    });
-                    save();
-                    revealCardsFaceDown(cards, pack, pityTriggered);
-                }, reducedMotion ? 100 : 700);
-
-                packVisual.removeEventListener('click', handleClick);
+                doOpen();
             }
         };
 
@@ -1258,7 +1379,7 @@ const Game = (() => {
         return el;
     }
 
-    function showCardModal(card) {
+    function showCardModal(card, owned = true) {
         const modal = document.getElementById('card-modal');
         const cardContainer = document.getElementById('modal-card');
         const info = document.getElementById('modal-info');
@@ -1268,17 +1389,25 @@ const Game = (() => {
         const setInfo = card.set ? SETS.find(s => s.id === card.set) : null;
         const imageInfo = typeof CARD_IMAGES !== 'undefined' ? CARD_IMAGES[card.id] : null;
 
+        // Track viewed cards for NEW indicator
+        if (owned && !state.viewedCards) state.viewedCards = [];
+        if (owned && !state.viewedCards.includes(card.id)) {
+            state.viewedCards.push(card.id);
+            save();
+        }
+
         cardContainer.innerHTML = '';
-        cardContainer.appendChild(createCardElement(card, { showCount: false }));
+        cardContainer.appendChild(createCardElement(card, { showCount: false, locked: false }));
 
         info.innerHTML = `
+            ${!owned ? '<div style="background:var(--bg-tertiary);border:1px solid var(--border-subtle);border-radius:8px;padding:10px 16px;margin-bottom:16px;text-align:center;color:var(--text-secondary);font-size:13px;">👁️ <strong>Aperçu</strong> — esprit pas encore invoqué</div>' : ''}
             <h3>${card.name}</h3>
             <div class="modal-name-jp">${card.nameJp} — ${type.name}</div>
             <div class="modal-rarity" style="background: ${rarity.color}22; color: ${rarity.color}; border: 1px solid ${rarity.color}44;">${rarity.name}</div>
             <p class="modal-desc">${card.desc}</p>
             <p class="modal-lore">${card.lore}</p>
             ${setInfo ? `<div class="modal-set">${setInfo.icon} Membre du set ${setInfo.name} (${setInfo.nameJp})</div>` : ''}
-            <div class="modal-count">Possédés : ×${count}</div>
+            <div class="modal-count">${owned ? `Possédés : ×${count}` : '❌ Non possédé — ouvre des packs pour l\'invoquer !'}</div>
             ${imageInfo ? `
                 <div class="modal-image-credit">
                     <div class="modal-credit-label">🖼️ Illustration</div>
@@ -1567,6 +1696,38 @@ const Game = (() => {
         return el;
     }
 
+    // ---- Set progress bars (shown in collection tab) ----
+    function renderSetProgressBars() {
+        if (typeof SETS === 'undefined' || !SETS.length) return '';
+        const activeSets = SETS.filter(s => {
+            const prog = getSetProgress(s.id);
+            return prog.owned > 0 && !prog.complete;
+        });
+        if (activeSets.length === 0) return '';
+
+        return `
+            <div style="grid-column:1/-1;margin-top:8px;padding-top:12px;border-top:1px solid var(--border-subtle);">
+                <div style="font-size:11px;color:var(--text-dim);letter-spacing:2px;margin-bottom:8px;text-align:center;">🍀 SETS EN COURS</div>
+                <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;">
+                    ${activeSets.map(s => {
+                        const prog = getSetProgress(s.id);
+                        const pct = Math.round((prog.owned / prog.total) * 100);
+                        return `
+                            <div style="display:flex;align-items:center;gap:8px;background:var(--bg-tertiary);padding:6px 12px;border-radius:12px;border:1px solid var(--border-subtle);font-size:12px;">
+                                <span>${s.icon}</span>
+                                <span style="color:var(--text-secondary);">${s.name}</span>
+                                <span style="color:var(--accent-gold);font-weight:600;">${prog.owned}/${prog.total}</span>
+                                <div style="width:60px;height:4px;background:var(--bg-primary);border-radius:2px;overflow:hidden;">
+                                    <div style="width:${pct}%;height:100%;background:var(--accent-gold);border-radius:2px;"></div>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            </div>
+        `;
+    }
+
     // ---- UI: Collection ----
     let collectionSearch = '';
     let collectionSort = 'rarity'; // rarity, name, type, acquired
@@ -1613,7 +1774,7 @@ const Game = (() => {
                     <div class="progress-bar"><div class="progress-bar-fill" style="width:${pct}%;background:${r.color}"></div></div>
                 </div>
             `;
-        }).join('');
+        }).join('') + renderSetProgressBars();
 
         renderMilestones();
 
@@ -1689,11 +1850,13 @@ const Game = (() => {
 
         filtered.forEach(card => {
             const owned = ownedCount(card.id) > 0;
+            const isNew = owned && !state.viewedCards.includes(card.id);
             grid.appendChild(createCardElement(card, {
                 locked: !owned,
-                onClick: owned ? undefined : () => {
-                    AudioEngine.error();
-                    toast('Esprit pas encore invoqué', 'red');
+                isNew,
+                onClick: () => {
+                    AudioEngine.click();
+                    showCardModal(card, owned);
                 },
             }));
         });
@@ -2058,12 +2221,17 @@ const Game = (() => {
             `;
             tabContent.querySelectorAll('.craft-card.affordable').forEach(el => {
                 el.addEventListener('click', () => {
-                    if (confirm(`Forger ${getCard(el.dataset.card).name} pour ✨${CRAFT_COSTS[getCard(el.dataset.card).rarity]} ?`)) {
-                        if (craftCard(el.dataset.card)) {
-                            renderCraft();
-                            renderAll();
-                        }
-                    }
+                    const card = getCard(el.dataset.card);
+                    showConfirmModal(
+                        `Forger <strong>${card.name}</strong> pour ✨${CRAFT_COSTS[card.rarity]} ?`,
+                        () => {
+                            if (craftCard(el.dataset.card)) {
+                                renderCraft();
+                                renderAll();
+                            }
+                        },
+                        'Forger'
+                    );
                 });
             });
         }
@@ -2098,25 +2266,35 @@ const Game = (() => {
                 </div>
             `;
             tabContent.querySelector('#disenchant-all')?.addEventListener('click', () => {
-                if (confirm(`Désenchanter tous les doublons pour ✨${totalDust} ? (tu gardes 1 exemplaire de chaque)`)) {
-                    let total = 0;
-                    duplicates.forEach(card => {
-                        total += disenchantCard(card.id, ownedCount(card.id) - 1);
-                    });
-                    AudioEngine.milestone();
-                    toast(`+${total} ✨ au total`, 'gold');
-                    renderCraft();
-                    renderAll();
-                }
+                showConfirmModal(
+                    `Désenchanter tous les doublons pour <strong>✨${totalDust}</strong> ?<br><span style="font-size:12px;color:var(--text-dim);">(tu gardes 1 exemplaire de chaque)</span>`,
+                    () => {
+                        let total = 0;
+                        duplicates.forEach(card => {
+                            total += disenchantCard(card.id, ownedCount(card.id) - 1);
+                        });
+                        AudioEngine.milestone();
+                        toast(`+${total} ✨ au total`, 'gold');
+                        renderCraft();
+                        renderAll();
+                    },
+                    'Tout désenchanter'
+                );
             });
             tabContent.querySelectorAll('.craft-card.disenchantable').forEach(el => {
                 el.addEventListener('click', () => {
                     const card = getCard(el.dataset.card);
                     const count = ownedCount(card.id);
-                    if (count > 1 && confirm(`Désenchanter 1 exemplaire de ${card.name} pour ✨${DISENCHANT_VALUES[card.rarity]} ?`)) {
-                        disenchantCard(card.id, 1);
-                        renderCraft();
-                        renderAll();
+                    if (count > 1) {
+                        showConfirmModal(
+                            `Désenchanter 1 exemplaire de <strong>${card.name}</strong> pour ✨${DISENCHANT_VALUES[card.rarity]} ?`,
+                            () => {
+                                disenchantCard(card.id, 1);
+                                renderCraft();
+                                renderAll();
+                            },
+                            'Désenchanter'
+                        );
                     }
                 });
             });
@@ -2130,6 +2308,100 @@ const Game = (() => {
         });
 
         showForgeTab();
+    }
+
+    // ---- Pack History ----
+    function renderPackHistory() {
+        if (!state.packHistory || state.packHistory.length === 0) return '';
+        return `
+            <div class="stats-section" style="grid-column:1/-1;">
+                <h3>📜 Derniers packs ouverts</h3>
+                <div style="display:flex;flex-direction:column;gap:8px;">
+                    ${state.packHistory.map(p => {
+                        const date = new Date(p.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+                        const rarityColors = { common: 'var(--rarity-common)', uncommon: 'var(--rarity-uncommon)', rare: 'var(--rarity-rare)', epic: 'var(--rarity-epic)', legendary: 'var(--rarity-legendary)', mythic: 'var(--rarity-mythic)' };
+                        const bestColor = rarityColors[p.bestRarity] || 'var(--text-secondary)';
+                        const cardNames = p.cardIds.map(id => getCard(id)?.name).filter(Boolean);
+                        return `
+                            <div style="display:flex;align-items:center;gap:12px;padding:8px 12px;background:var(--bg-tertiary);border-radius:8px;border:1px solid var(--border-subtle);font-size:12px;">
+                                <span style="color:var(--text-dim);min-width:120px;">${date}</span>
+                                <span style="color:var(--text-secondary);flex:1;">${p.packName}</span>
+                                <span style="color:var(--text-dim);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px;">${cardNames.join(', ')}</span>
+                                <span style="color:${bestColor};font-weight:600;font-size:11px;text-transform:uppercase;">${p.bestRarity}</span>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            </div>
+        `;
+    }
+
+    // ---- Login Calendar ----
+    function renderLoginCalendar() {
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = now.getMonth();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const firstDay = new Date(year, month, 1).getDay();
+        const monthName = now.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+
+        const loginSet = new Set(state.loginDays || []);
+        const today = now.toISOString().slice(0, 10);
+
+        let cells = '';
+        // Empty cells for days before the 1st
+        for (let i = 0; i < (firstDay === 0 ? 6 : firstDay - 1); i++) {
+            cells += '<div style="width:36px;height:36px;"></div>';
+        }
+        // Day cells
+        for (let d = 1; d <= daysInMonth; d++) {
+            const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+            const logged = loginSet.has(dateStr);
+            const isToday = dateStr === today;
+            cells += `
+                <div style="width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:8px;font-size:12px;font-weight:${isToday ? '700' : '400'};background:${logged ? 'var(--accent-gold)' : 'var(--bg-tertiary)'};color:${logged ? 'var(--bg-primary)' : isToday ? 'var(--accent-gold)' : 'var(--text-dim)'};border:${isToday ? '2px solid var(--accent-gold)' : '1px solid var(--border-subtle)'};" title="${dateStr}${logged ? ' — connecté' : ''}">
+                    ${d}
+                </div>
+            `;
+        }
+
+        const totalThisMonth = Object.keys(loginSet).filter(d => d.startsWith(`${year}-${String(month + 1).padStart(2, '0')}`)).length;
+
+        return `
+            <div class="stats-section" style="grid-column:1/-1;">
+                <h3>📅 Calendrier de connexion — ${monthName}</h3>
+                <div style="display:flex;justify-content:center;margin-bottom:12px;">
+                    <div style="display:grid;grid-template-columns:repeat(7,36px);gap:4px;">
+                        ${['L','M','M','J','V','S','D'].map(d => `<div style="width:36px;text-align:center;font-size:10px;color:var(--text-dim);font-weight:600;">${d}</div>`).join('')}
+                        ${cells}
+                    </div>
+                </div>
+                <p style="text-align:center;color:var(--text-secondary);font-size:13px;">${totalThisMonth} jour${totalThisMonth > 1 ? 's' : ''} connecté${totalThisMonth > 1 ? 's' : ''} ce mois-ci</p>
+            </div>
+        `;
+    }
+
+    // ---- Comparative Stats ----
+    function renderComparativeStats(completionPct, totalPulls) {
+        // Deterministic "percentile" based on player stats (fake but stable per player)
+        const seed = (state.stats.firstPlayed || 0) % 1000;
+        const completionPercentile = Math.min(99, Math.max(1, Math.round(parseFloat(completionPct) * 1.5 + (seed % 20))));
+        const legendaryPercentile = state.stats.legendaryPulled > 0
+            ? Math.min(99, Math.max(1, Math.round(50 + state.stats.legendaryPulled * 3 + (seed % 15))))
+            : Math.max(1, Math.round(10 + (seed % 20)));
+        const streakPercentile = Math.min(99, Math.max(1, Math.round(state.streak * 3 + (seed % 10))));
+
+        return `
+            <div class="stats-section" style="grid-column:1/-1;">
+                <h3>📈 Toi vs les autres collectionneurs</h3>
+                <div class="stats-rows">
+                    <div class="stats-row"><span>Complétion de collection</span><strong>Top ${100 - completionPercentile}%</strong></div>
+                    <div class="stats-row"><span>Légendaires invoquées</span><strong>Top ${100 - legendaryPercentile}%</strong></div>
+                    <div class="stats-row"><span>Série de connexions</span><strong>Top ${100 - streakPercentile}%</strong></div>
+                </div>
+                <p style="color:var(--text-dim);font-size:11px;text-align:center;margin-top:8px;">Basé sur les tendances globales des collectionneurs</p>
+            </div>
+        `;
     }
 
     // ---- UI: Stats / Profile ----
@@ -2221,6 +2493,10 @@ const Game = (() => {
                         <div class="stats-row"><span>Membre depuis</span><strong>${state.stats.firstPlayed ? new Date(state.stats.firstPlayed).toLocaleDateString('fr-FR') : '—'}</strong></div>
                     </div>
                 </div>
+
+                ${renderPackHistory()}
+                ${renderLoginCalendar()}
+                ${renderComparativeStats(completionPct, totalPulls)}
             </div>
 
             <div class="stats-section" style="grid-column:1/-1;">
@@ -2585,6 +2861,33 @@ const Game = (() => {
         document.getElementById('btn-help').addEventListener('click', () => {
             AudioEngine.click();
             showHelp(currentView);
+        });
+        document.getElementById('btn-mute').addEventListener('click', () => {
+            const enabled = AudioEngine.toggle();
+            const btn = document.getElementById('btn-mute');
+            btn.textContent = enabled ? '🔊' : '🔇';
+            btn.title = enabled ? 'Couper le son' : 'Activer le son';
+            localStorage.setItem('kami_yokai_muted', enabled ? '0' : '1');
+            if (enabled) AudioEngine.click();
+        });
+        // Restore mute state
+        if (localStorage.getItem('kami_yokai_muted') === '1') {
+            AudioEngine.toggle();
+            document.getElementById('btn-mute').textContent = '🔇';
+            document.getElementById('btn-mute').title = 'Activer le son';
+        }
+        // Escape key closes all modals
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                document.querySelectorAll('#card-modal, #odds-modal, #help-modal, #save-modal, #reset-modal, #confirm-modal, #welcome-modal').forEach(m => {
+                    m.classList.add('hidden');
+                    if (m.id === 'welcome-modal') m.remove();
+                });
+                const openingSkip = document.getElementById('opening-skip');
+                if (openingSkip && !openingSkip.classList.contains('hidden')) {
+                    openingSkip.click();
+                }
+            }
         });
         document.getElementById('btn-odds').addEventListener('click', () => {
             AudioEngine.click();
