@@ -10,11 +10,11 @@ const Game = (() => {
     // ---- State ----
     let state = {
         currency: STARTING_CURRENCY,
-        dust: 0,                  // spiritual dust for crafting
         collection: {},
         lastDaily: null,
         streak: 0,
         pityCounter: 0,
+        mythicPityCounter: 0,  // packs since last mythic (pity at 30)
         totalPacksOpened: 0,
         claimedMilestones: [],
         seenCards: [],
@@ -31,8 +31,6 @@ const Game = (() => {
             mythicPulled: 0,
             epicPulled: 0,
             fusionsDone: 0,
-            cardsCrafted: 0,
-            cardsDisenchanted: 0,
             minigamesPlayed: 0,
             minigameEarnings: 0,
             totalEarned: 0,
@@ -93,7 +91,6 @@ const Game = (() => {
     let currentView = 'shop';
     let collectionFilter = 'all';
     let collectionSubTab = 'cards';   // 'cards' | 'sets' | 'codex'
-    let atelierSubTab = 'fusion';      // 'fusion' | 'forge'
     let altarCardId = null;
     let isOpening = false;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -131,6 +128,9 @@ const Game = (() => {
                 state.eventData = state.eventData || { eventId: null, xp: 0, claimedRewards: [] };
                 state.titles = state.titles || [];
                 state.frames = state.frames || [];
+                state.mythicPityCounter = state.mythicPityCounter || 0;
+                // Remove deprecated dust field from old saves
+                delete state.dust;
                 if (!state.stats.firstPlayed) state.stats.firstPlayed = Date.now();
             } else {
                 state.stats.firstPlayed = Date.now();
@@ -163,7 +163,7 @@ const Game = (() => {
                     <div style="font-size:48px;margin-bottom:16px;">⚠️</div>
                     <h3 style="font-family:var(--font-jp);color:var(--accent-red);margin-bottom:12px;">Réinitialiser la collection ?</h3>
                     <p style="color:var(--text-secondary);font-size:14px;line-height:1.6;margin-bottom:24px;">
-                        Toute ta collection, tes orbes, ta poussière et tes statistiques seront <strong style="color:var(--accent-red)">définitivement effacés</strong>.<br><br>
+                        Toute ta collection, tes orbes et tes statistiques seront <strong style="color:var(--accent-red)">définitivement effacés</strong>.<br><br>
                         Cette action est <strong>irréversible</strong>.
                     </p>
                     <div style="display:flex;gap:12px;justify-content:center;">
@@ -193,12 +193,12 @@ const Game = (() => {
         localStorage.removeItem('kami_yokai_welcomed');
         localStorage.removeItem('kami_yokai_post_first_pack');
         state = {
-            currency: STARTING_CURRENCY, dust: 0, collection: {}, lastDaily: null,
-            streak: 0, pityCounter: 0, totalPacksOpened: 0,
+            currency: STARTING_CURRENCY, collection: {}, lastDaily: null,
+            streak: 0, pityCounter: 0, mythicPityCounter: 0, totalPacksOpened: 0,
             claimedMilestones: [], seenCards: [], completedSets: [],
             freePackStamina: STAMINA_MAX, lastStaminaRegen: null,
             quests: { daily: {}, weekly: {} },
-            stats: { legendaryPulled: 0, mythicPulled: 0, epicPulled: 0, fusionsDone: 0, cardsCrafted: 0, cardsDisenchanted: 0, minigamesPlayed: 0, minigameEarnings: 0, totalEarned: 0, totalSpent: 0, playTimeSeconds: 0, firstPlayed: Date.now() },
+            stats: { legendaryPulled: 0, mythicPulled: 0, epicPulled: 0, fusionsDone: 0, minigamesPlayed: 0, minigameEarnings: 0, totalEarned: 0, totalSpent: 0, playTimeSeconds: 0, firstPlayed: Date.now() },
             settings: { quickOpen: false },
             claimedAchievements: [],
             viewedCards: [],
@@ -679,9 +679,6 @@ const Game = (() => {
                 state.currency += reward.value;
                 state.stats.totalEarned += reward.value;
                 break;
-            case 'dust':
-                state.dust += reward.value;
-                break;
             case 'xp':
                 addXP(reward.value);
                 break;
@@ -860,60 +857,6 @@ const Game = (() => {
         return new Date().toISOString().slice(0, 10);
     }
 
-    // ---- Craft System ----
-    function disenchantCard(cardId, amount = 1) {
-        const owned = ownedCount(cardId);
-        if (owned <= amount) {
-            // Can't disenchant your last copy
-            if (owned <= 0) return 0;
-            amount = owned - 1; // Keep at least 1
-            if (amount <= 0) {
-                AudioEngine.error();
-                toast('Tu dois garder au moins 1 exemplaire', 'red');
-                return 0;
-            }
-        }
-        const card = getCard(cardId);
-        const value = DISENCHANT_VALUES[card.rarity] * amount;
-        state.collection[cardId] -= amount;
-        if (state.collection[cardId] <= 0) delete state.collection[cardId];
-        state.dust += value;
-        state.stats.cardsDisenchanted += amount;
-        save();
-        AudioEngine.click();
-        toast(`+${value} ✨ poussière spirituelle`, 'gold');
-        return value;
-    }
-
-    function craftCard(cardId) {
-        const card = getCard(cardId);
-        if (!card) return false;
-        const cost = CRAFT_COSTS[card.rarity];
-        if (state.dust < cost) {
-            AudioEngine.error();
-            toast(`Pas assez de poussière (${state.dust}/${cost} ✨)`, 'red');
-            return false;
-        }
-        if (ownedCount(cardId) > 0) {
-            AudioEngine.error();
-            toast('Tu possèdes déjà cette carte', 'red');
-            return false;
-        }
-        state.dust -= cost;
-        state.collection[cardId] = 1;
-        if (!state.seenCards.includes(cardId)) state.seenCards.push(cardId);
-        state.stats.cardsCrafted++;
-        addXP(XP_SOURCES.craft);
-        save();
-        AudioEngine.fusion();
-        screenFlash('gold');
-        sparkleBurst(window.innerWidth / 2, window.innerHeight / 3, 20);
-        toast(`🔨 ${card.name} forgée !`, 'legendary');
-        checkSetCompletion();
-        checkAchievements();
-        return true;
-    }
-
     // ---- Achievements ----
     function checkAchievements() {
         let changed = false;
@@ -946,9 +889,8 @@ const Game = (() => {
             });
         setBadge('collection', collectionBadge);
 
-        // Atelier badge: fusion available OR craft affordable
-        const atelierBadge = CARDS.some(c => ownedCount(c.id) >= 5 && c.rarity !== 'mythic')
-            || CARDS.some(c => ownedCount(c.id) === 0 && state.dust >= CRAFT_COSTS[c.rarity]);
+        // Atelier badge: fusion available
+        const atelierBadge = CARDS.some(c => ownedCount(c.id) >= 5 && c.rarity !== 'mythic');
         setBadge('atelier', atelierBadge);
     }
 
@@ -1073,11 +1015,18 @@ const Game = (() => {
         const results = [];
         const foilResults = [];
         const pityTriggered = state.pityCounter >= PITY_LIMIT - 1;
+        const mythicPityTriggered = state.mythicPityCounter >= MYTHIC_PITY_LIMIT - 1;
         let gotLegendary = false;
+        let gotMythic = false;
 
         for (let i = 0; i < pack.cards; i++) {
             let card;
-            if (pityTriggered && i === 0) {
+            if (mythicPityTriggered && i === 0) {
+                // Mythic pity: guaranteed mythic
+                card = rollCard('mythic', pack);
+                gotMythic = true;
+                gotLegendary = true;
+            } else if (pityTriggered && i === 0) {
                 card = rollCard('legendary', pack);
                 gotLegendary = true;
             } else if (pack.guaranteedEpic && i === 0) {
@@ -1088,6 +1037,7 @@ const Game = (() => {
                 card = rollCard(null, pack);
             }
             if (['legendary', 'mythic'].includes(card.rarity)) gotLegendary = true;
+            if (card.rarity === 'mythic') gotMythic = true;
 
             // Roll for foil variant
             const isFoil = rollFoil();
@@ -1095,10 +1045,17 @@ const Game = (() => {
             foilResults.push(isFoil);
         }
 
+        // Update pity counters
         if (gotLegendary) {
             state.pityCounter = 0;
         } else {
             state.pityCounter++;
+        }
+
+        if (gotMythic) {
+            state.mythicPityCounter = 0;
+        } else {
+            state.mythicPityCounter++;
         }
 
         // Sort by rarity, keeping foil flags aligned
@@ -1109,6 +1066,7 @@ const Game = (() => {
             cards: combined.map(c => c.card),
             foils: combined.map(c => c.foil),
             pityTriggered: pityTriggered && gotLegendary,
+            mythicPityTriggered: mythicPityTriggered && gotMythic,
         };
     }
 
@@ -2122,9 +2080,12 @@ const Game = (() => {
         }
 
         const pityPct = Math.min(100, (state.pityCounter / PITY_LIMIT) * 100);
-        const pityText = state.pityCounter > 0
-            ? `<div class="pack-pity">⚡ Pitié : ${state.pityCounter}/${PITY_LIMIT} packs sans Légendaire+
-               <div class="pity-bar"><div class="pity-bar-fill" style="width:${pityPct}%"></div></div></div>`
+        const mythicPityPct = Math.min(100, (state.mythicPityCounter / MYTHIC_PITY_LIMIT) * 100);
+        const pityText = state.pityCounter > 0 || state.mythicPityCounter > 0
+            ? `<div class="pack-pity">⚡ Pitié : ${state.pityCounter}/${PITY_LIMIT} sans Légendaire+
+               <div class="pity-bar"><div class="pity-bar-fill" style="width:${pityPct}%"></div></div>
+               🌌 Mythique : ${state.mythicPityCounter}/${MYTHIC_PITY_LIMIT}
+               <div class="pity-bar"><div class="pity-bar-fill" style="width:${mythicPityPct}%;background:var(--rarity-mythic)"></div></div></div>`
             : '';
 
         el.innerHTML = `
@@ -2748,222 +2709,6 @@ const Game = (() => {
         });
     }
 
-    // ---- UI: Craft ----
-    function renderCraft() {
-        const container = document.getElementById('craft-container');
-        if (!container) return;
-
-        const dustDisplay = `
-            <div class="craft-dust-display">
-                <span class="craft-dust-icon">✨</span>
-                <span class="craft-dust-amount">${state.dust.toLocaleString('fr-FR')}</span>
-                <span class="craft-dust-label">poussière spirituelle</span>
-            </div>
-        `;
-
-        // Missing cards that can be crafted
-        const missing = CARDS.filter(c => ownedCount(c.id) === 0);
-        const craftable = missing.filter(c => state.dust >= CRAFT_COSTS[c.rarity]);
-
-        // Duplicates that can be disenchanted
-        const duplicates = CARDS.filter(c => ownedCount(c.id) > 1);
-
-        container.innerHTML = `
-            ${dustDisplay}
-            <div class="craft-tabs">
-                <button class="filter-btn active" data-craft-tab="forge">🔨 Forger</button>
-                <button class="filter-btn" data-craft-tab="disenchant">💫 Désenchanter</button>
-            </div>
-            <div id="craft-tab-content"></div>
-        `;
-
-        const tabContent = container.querySelector('#craft-tab-content');
-
-        function showForgeTab() {
-            container.querySelectorAll('.craft-tabs .filter-btn').forEach((b, i) => b.classList.toggle('active', i === 0));
-            if (missing.length === 0) {
-                tabContent.innerHTML = '<p style="text-align:center;color:var(--text-dim);padding:40px;">🎉 Collection complète ! Rien à forger.</p>';
-                return;
-            }
-            tabContent.innerHTML = `
-                <p style="text-align:center;color:var(--text-secondary);font-size:13px;margin-bottom:16px;">
-                    ${craftable.length} carte${craftable.length > 1 ? 's' : ''} forgeable${craftable.length > 1 ? 's' : ''} avec ta poussière
-                </p>
-                <div class="craft-grid">
-                    ${missing.map(card => {
-                        const cost = CRAFT_COSTS[card.rarity];
-                        const canAfford = state.dust >= cost;
-                        const rarity = getRarity(card.rarity);
-                        return `
-                            <div class="craft-card ${canAfford ? 'affordable' : 'unaffordable'}" data-card="${card.id}">
-                                <div class="craft-card-emoji" style="opacity:${canAfford ? 1 : 0.3}">${card.emoji}</div>
-                                <div class="craft-card-name">${card.name}</div>
-                                <div class="craft-card-rarity" style="color:${rarity.color}">${rarity.name}</div>
-                                <div class="craft-card-cost" style="color:${canAfford ? 'var(--accent-gold)' : 'var(--text-dim)'}">✨ ${cost}</div>
-                            </div>
-                        `;
-                    }).join('')}
-                </div>
-            `;
-            tabContent.querySelectorAll('.craft-card.affordable').forEach(el => {
-                el.addEventListener('click', () => {
-                    const card = getCard(el.dataset.card);
-                    showConfirmModal(
-                        `Forger <strong>${card.name}</strong> pour ✨${CRAFT_COSTS[card.rarity]} ?`,
-                        () => {
-                            if (craftCard(el.dataset.card)) {
-                                renderCraft();
-                                renderAll();
-                            }
-                        },
-                        'Forger'
-                    );
-                });
-            });
-        }
-
-        function showDisenchantTab() {
-            container.querySelectorAll('.craft-tabs .filter-btn').forEach((b, i) => b.classList.toggle('active', i === 1));
-            if (duplicates.length === 0) {
-                tabContent.innerHTML = '<p style="text-align:center;color:var(--text-dim);padding:40px;">Aucun doublon à désenchanter.</p>';
-                return;
-            }
-            const totalDust = duplicates.reduce((s, c) => s + DISENCHANT_VALUES[c.rarity] * (ownedCount(c.id) - 1), 0);
-            tabContent.innerHTML = `
-                <p style="text-align:center;color:var(--text-secondary);font-size:13px;margin-bottom:16px;">
-                    ${duplicates.length} carte${duplicates.length > 1 ? 's' : ''} en double — jusqu'à <strong style="color:var(--accent-gold)">✨${totalDust}</strong> récupérables
-                </p>
-                <button class="btn-secondary" id="disenchant-all" style="display:block;margin:0 auto 16px;">💫 Tout désenchanter (garde 1 de chaque)</button>
-                <div class="craft-grid">
-                    ${duplicates.map(card => {
-                        const count = ownedCount(card.id);
-                        const value = DISENCHANT_VALUES[card.rarity];
-                        const rarity = getRarity(card.rarity);
-                        return `
-                            <div class="craft-card disenchantable" data-card="${card.id}">
-                                <div class="craft-card-emoji">${card.emoji}</div>
-                                <div class="craft-card-name">${card.name}</div>
-                                <div class="craft-card-rarity" style="color:${rarity.color}">${rarity.name}</div>
-                                <div class="craft-card-count">×${count}</div>
-                                <div class="craft-card-cost" style="color:var(--rarity-uncommon)">+✨${value * (count - 1)}</div>
-                            </div>
-                        `;
-                    }).join('')}
-                </div>
-            `;
-            tabContent.querySelector('#disenchant-all')?.addEventListener('click', () => {
-                showConfirmModal(
-                    `Désenchanter tous les doublons pour <strong>✨${totalDust}</strong> ?<br><span style="font-size:12px;color:var(--text-dim);">(tu gardes 1 exemplaire de chaque)</span>`,
-                    () => {
-                        let total = 0;
-                        duplicates.forEach(card => {
-                            total += disenchantCard(card.id, ownedCount(card.id) - 1);
-                        });
-                        AudioEngine.milestone();
-                        toast(`+${total} ✨ au total`, 'gold');
-                        renderCraft();
-                        renderAll();
-                    },
-                    'Tout désenchanter'
-                );
-            });
-            tabContent.querySelectorAll('.craft-card.disenchantable').forEach(el => {
-                el.addEventListener('click', () => {
-                    const card = getCard(el.dataset.card);
-                    const count = ownedCount(card.id);
-                    if (count > 1) {
-                        showConfirmModal(
-                            `Désenchanter 1 exemplaire de <strong>${card.name}</strong> pour ✨${DISENCHANT_VALUES[card.rarity]} ?`,
-                            () => {
-                                disenchantCard(card.id, 1);
-                                renderCraft();
-                                renderAll();
-                            },
-                            'Désenchanter'
-                        );
-                    }
-                });
-            });
-        }
-
-        container.querySelectorAll('.craft-tabs .filter-btn').forEach((btn, i) => {
-            btn.addEventListener('click', () => {
-                AudioEngine.click();
-                if (i === 0) showForgeTab(); else showDisenchantTab();
-            });
-        });
-
-        showForgeTab();
-    }
-
-    // ---- Login Calendar ----
-    function renderLoginCalendar() {
-        const now = new Date();
-        const year = now.getFullYear();
-        const month = now.getMonth();
-        const daysInMonth = new Date(year, month + 1, 0).getDate();
-        const firstDay = new Date(year, month, 1).getDay();
-        const monthName = now.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
-
-        const loginSet = new Set(state.loginDays || []);
-        const today = now.toISOString().slice(0, 10);
-
-        let cells = '';
-        // Empty cells for days before the 1st
-        for (let i = 0; i < (firstDay === 0 ? 6 : firstDay - 1); i++) {
-            cells += '<div style="width:36px;height:36px;"></div>';
-        }
-        // Day cells
-        for (let d = 1; d <= daysInMonth; d++) {
-            const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-            const logged = loginSet.has(dateStr);
-            const isToday = dateStr === today;
-            cells += `
-                <div style="width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:8px;font-size:12px;font-weight:${isToday ? '700' : '400'};background:${logged ? 'var(--accent-gold)' : 'var(--bg-tertiary)'};color:${logged ? 'var(--bg-primary)' : isToday ? 'var(--accent-gold)' : 'var(--text-dim)'};border:${isToday ? '2px solid var(--accent-gold)' : '1px solid var(--border-subtle)'};" title="${dateStr}${logged ? ' — connecté' : ''}">
-                    ${d}
-                </div>
-            `;
-        }
-
-        const totalThisMonth = Object.keys(loginSet).filter(d => d.startsWith(`${year}-${String(month + 1).padStart(2, '0')}`)).length;
-
-        return `
-            <div class="stats-section" style="grid-column:1/-1;">
-                <h3>📅 Calendrier de connexion — ${monthName}</h3>
-                <div style="display:flex;justify-content:center;margin-bottom:12px;">
-                    <div style="display:grid;grid-template-columns:repeat(7,36px);gap:4px;">
-                        ${['L','M','M','J','V','S','D'].map(d => `<div style="width:36px;text-align:center;font-size:10px;color:var(--text-dim);font-weight:600;">${d}</div>`).join('')}
-                        ${cells}
-                    </div>
-                </div>
-                <p style="text-align:center;color:var(--text-secondary);font-size:13px;">${totalThisMonth} jour${totalThisMonth > 1 ? 's' : ''} connecté${totalThisMonth > 1 ? 's' : ''} ce mois-ci</p>
-            </div>
-        `;
-    }
-
-    // ---- Comparative Stats ----
-    function renderComparativeStats(completionPct, totalPulls) {
-        // Deterministic "percentile" based on player stats (fake but stable per player)
-        const seed = (state.stats.firstPlayed || 0) % 1000;
-        const completionPercentile = Math.min(99, Math.max(1, Math.round(parseFloat(completionPct) * 1.5 + (seed % 20))));
-        const legendaryPercentile = state.stats.legendaryPulled > 0
-            ? Math.min(99, Math.max(1, Math.round(50 + state.stats.legendaryPulled * 3 + (seed % 15))))
-            : Math.max(1, Math.round(10 + (seed % 20)));
-        const streakPercentile = Math.min(99, Math.max(1, Math.round(state.streak * 3 + (seed % 10))));
-
-        return `
-            <div class="stats-section" style="grid-column:1/-1;">
-                <h3>📈 Toi vs les autres collectionneurs</h3>
-                <div class="stats-rows">
-                    <div class="stats-row"><span>Complétion de collection</span><strong>Top ${100 - completionPercentile}%</strong></div>
-                    <div class="stats-row"><span>Légendaires invoquées</span><strong>Top ${100 - legendaryPercentile}%</strong></div>
-                    <div class="stats-row"><span>Série de connexions</span><strong>Top ${100 - streakPercentile}%</strong></div>
-                </div>
-                <p style="color:var(--text-dim);font-size:11px;text-align:center;margin-top:8px;">Basé sur les tendances globales des collectionneurs</p>
-            </div>
-        `;
-    }
-
     // ---- UI: Battle Pass ----
     function renderBattlePass() {
         const container = document.getElementById('battlepass-container');
@@ -3086,7 +2831,6 @@ const Game = (() => {
         const playHours = Math.floor(state.stats.playTimeSeconds / 3600);
         const playMinutes = Math.floor((state.stats.playTimeSeconds % 3600) / 60);
         const totalCards = totalOwned();
-        const totalDustEarned = state.stats.cardsDisenchanted > 0 ? '—' : '0';
 
         // Calculate actual pull rates
         const totalPulls = state.totalPacksOpened * 5;
@@ -3106,7 +2850,6 @@ const Game = (() => {
                         <div class="stats-row"><span>Esprits uniques</span><strong>${uniqueOwned()} / ${CARDS.length}</strong></div>
                         <div class="stats-row"><span>Complétion</span><strong>${completionPct}%</strong></div>
                         <div class="stats-row"><span>Total cartes</span><strong>${totalCards}</strong></div>
-                        <div class="stats-row"><span>Poussière spirituelle</span><strong>✨ ${state.dust}</strong></div>
                     </div>
                     <div class="stats-completion-bar">
                         <div class="stats-completion-fill" style="width:${completionPct}%"></div>
@@ -3134,11 +2877,9 @@ const Game = (() => {
                 </div>
 
                 <div class="stats-section">
-                    <h3>⚗️ Artisanat</h3>
+                    <h3>⚗️ Fusion</h3>
                     <div class="stats-rows">
                         <div class="stats-row"><span>Fusions réalisées</span><strong>${state.stats.fusionsDone}</strong></div>
-                        <div class="stats-row"><span>Cartes forgées</span><strong>${state.stats.cardsCrafted}</strong></div>
-                        <div class="stats-row"><span>Cartes désenchantées</span><strong>${state.stats.cardsDisenchanted}</strong></div>
                     </div>
                 </div>
 
@@ -3225,7 +2966,6 @@ const Game = (() => {
         renderCollection();
         renderSets();
         renderAltar();
-        renderCraft();
         renderQuests();
         renderStats();
         renderBattlePass();
@@ -3327,7 +3067,7 @@ const Game = (() => {
                 document.getElementById(`view-${view}`).classList.add('active');
 
                 if (view === 'collection') { renderCollection(); renderSets(); }
-                if (view === 'atelier') { renderAltar(); renderCraft(); }
+                if (view === 'atelier') { renderAltar(); }
                 if (view === 'shop') renderShop();
                 if (view === 'arcade') renderArcade();
                 if (view === 'stats') renderStats();
@@ -3350,19 +3090,6 @@ const Game = (() => {
             });
         });
 
-        // Atelier sub-tabs
-        document.querySelectorAll('#atelier-subtabs .sub-tab-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                AudioEngine.click();
-                atelierSubTab = btn.dataset.subtab;
-                document.querySelectorAll('#atelier-subtabs .sub-tab-btn').forEach(b => b.classList.remove('active'));
-                btn.classList.add('active');
-                document.getElementById('atelier-subtab-fusion').classList.toggle('hidden', atelierSubTab !== 'fusion');
-                document.getElementById('atelier-subtab-forge').classList.toggle('hidden', atelierSubTab !== 'forge');
-                if (atelierSubTab === 'forge') renderCraft();
-                if (atelierSubTab === 'fusion') renderAltar();
-            });
-        });
     }
 
     // ---- Onboarding / Welcome ----
@@ -3481,12 +3208,11 @@ const Game = (() => {
         atelier: {
             title: '⚗️ Atelier',
             html: `
-                <p><strong>L'Atelier Spirituel</strong> — transmute et forge tes esprits.</p>
+                <p><strong>L'Atelier Spirituel</strong> — transmute tes esprits.</p>
                 <ul>
                     <li><strong>Fusion</strong> : combine 5 cartes identiques pour en obtenir une de rareté supérieure.</li>
-                    <li><strong>Forge</strong> : désenchante tes doublons en poussière, puis forge les cartes qui te manquent.</li>
                 </ul>
-                <p style="color:var(--text-dim);font-size:12px;">Astuce : désenchante les doublons de cartes communes, garde les rares et plus.</p>
+                <p style="color:var(--text-dim);font-size:12px;">Astuce : garde tes doublons pour les fusions — 5 identiques donnent une carte de rareté supérieure !</p>
             `,
         },
         arcade: {

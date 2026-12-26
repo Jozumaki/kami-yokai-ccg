@@ -571,16 +571,8 @@ const PACKS = [
 const DAILY_REWARD = 50;
 const STARTING_CURRENCY = 300;
 const PITY_LIMIT = 10;
+const MYTHIC_PITY_LIMIT = 30; // Guaranteed mythic after 30 packs without one
 const STREAK_BONUSES = { 3: 25, 7: 100, 14: 250, 30: 500 };
-
-// ===== CRAFT SYSTEM =====
-// Disenchant duplicates into dust, craft specific cards with dust
-const DISENCHANT_VALUES = {
-    common: 5, uncommon: 15, rare: 40, epic: 100, legendary: 250, mythic: 600,
-};
-const CRAFT_COSTS = {
-    common: 20, uncommon: 60, rare: 160, epic: 400, legendary: 1000, mythic: 2400,
-};
 
 // ===== QUESTS =====
 const DAILY_QUESTS = [
@@ -610,7 +602,6 @@ const ACHIEVEMENTS = [
     { id: 'collect-all', name: 'Kami Suprême', desc: 'Complète la collection', icon: '🎊', check: (s) => Object.keys(s.collection).length >= CARDS.length },
     { id: 'set-shichifukujin', name: 'Béni des Sept', desc: 'Complète le set Shichifukujin', icon: '🍀', check: (s) => s.completedSets?.includes('shichifukujin') },
     { id: 'fuse-first', name: 'Premier Alchimiste', desc: 'Fusionne ta première carte', icon: '⚗️', check: (s) => s.stats?.fusionsDone >= 1 },
-    { id: 'craft-first', name: 'Forgeron d\'Âmes', desc: 'Forge ta première carte', icon: '🔨', check: (s) => s.stats?.cardsCrafted >= 1 },
     { id: 'minigame-master', name: 'Champion des Matsuri', desc: 'Gagne 1000◈ aux mini-jeux', icon: '🎮', check: (s) => s.stats?.minigameEarnings >= 1000 },
 ];
 
@@ -645,7 +636,6 @@ const XP_SOURCES = {
     minigamePlay: 2,    // per mini-game played
     questComplete: 20,  // per quest claimed
     fusion: 15,         // per fusion done
-    craft: 5,           // per card crafted
     weeklyChallenge: 50, // weekly themed challenge completed
 };
 
@@ -798,7 +788,7 @@ const BATTLE_PASS_REWARDS = [
     { tier: 3,  type: 'currency', value: 75,  icon: '◈', label: '75 Orbes' },
     { tier: 4,  type: 'pack',     value: 'standard', icon: '📦', label: 'Pack Standard' },
     { tier: 5,  type: 'currency', value: 100, icon: '◈', label: '100 Orbes' },
-    { tier: 6,  type: 'dust',     value: 100, icon: '✨', label: '100 Poussière' },
+    { tier: 6,  type: 'currency', value: 80,  icon: '◈', label: '80 Orbes' },
     { tier: 7,  type: 'currency', value: 100, icon: '◈', label: '100 Orbes' },
     { tier: 8,  type: 'foil',     value: 'random-common', icon: '🌈', label: 'Foil Commun aléatoire' },
     { tier: 9,  type: 'currency', value: 125, icon: '◈', label: '125 Orbes' },
@@ -806,7 +796,7 @@ const BATTLE_PASS_REWARDS = [
     { tier: 11, type: 'currency', value: 125, icon: '◈', label: '125 Orbes' },
     { tier: 12, type: 'title',    value: 'esprit-eveille', icon: '🏷️', label: 'Titre : Esprit Éveillé' },
     { tier: 13, type: 'currency', value: 150, icon: '◈', label: '150 Orbes' },
-    { tier: 14, type: 'dust',     value: 200, icon: '✨', label: '200 Poussière' },
+    { tier: 14, type: 'currency', value: 150, icon: '◈', label: '150 Orbes' },
     { tier: 15, type: 'pack',     value: 'premium', icon: '📦', label: 'Pack Précieux' },
     { tier: 16, type: 'currency', value: 150, icon: '◈', label: '150 Orbes' },
     { tier: 17, type: 'foil',     value: 'random-uncommon', icon: '🌈', label: 'Foil Inhabituel aléatoire' },
@@ -816,7 +806,7 @@ const BATTLE_PASS_REWARDS = [
     { tier: 21, type: 'currency', value: 200, icon: '◈', label: '200 Orbes' },
     { tier: 22, type: 'frame',    value: 'sakura', icon: '🖼️', label: 'Cadre : Sakura' },
     { tier: 23, type: 'currency', value: 200, icon: '◈', label: '200 Orbes' },
-    { tier: 24, type: 'dust',     value: 300, icon: '✨', label: '300 Poussière' },
+    { tier: 24, type: 'currency', value: 200, icon: '◈', label: '200 Orbes' },
     { tier: 25, type: 'foil',     value: 'random-rare', icon: '🌈', label: 'Foil Rare aléatoire' },
     { tier: 26, type: 'currency', value: 250, icon: '◈', label: '250 Orbes' },
     { tier: 27, type: 'pack',     value: 'ultimate', icon: '📦', label: 'Pack Suprême' },
@@ -863,7 +853,7 @@ const LIMITED_EVENTS = [
         bonuses: { boostedRarity: 'mythic', boostFactor: 2.0 },
         rewards: [
             { id: 'tsukimi-currency', type: 'currency', value: 150, icon: '◈', label: '150 Orbes', xpRequired: 0 },
-            { id: 'tsukimi-dust', type: 'dust', value: 200, icon: '✨', label: '200 Poussière', xpRequired: 80 },
+            { id: 'tsukimi-currency2', type: 'currency', value: 150, icon: '◈', label: '150 Orbes', xpRequired: 80 },
             { id: 'tsukimi-pack', type: 'pack', value: 'ultimate', icon: '📦', label: 'Pack Suprême', xpRequired: 200 },
             { id: 'tsukimi-frame', type: 'frame', value: 'moon', icon: '🖼️', label: 'Cadre :Clair de Lune', xpRequired: 400 },
         ],
