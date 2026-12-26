@@ -1766,7 +1766,7 @@ body::before {
     0%, 100% { transform: translateX(-50%) translateY(0); }
     50% { transform: translateX(-50%) translateY(-4px); }
 }
-.free-pack-card { position: relative; }
+.free-pack-card { position: relative; overflow: visible; }
 
 /* Pulse guide animation for buttons */
 .pulse-guide {
